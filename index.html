@@ -406,6 +406,12 @@
  <button class="btn-save" onclick="abrirRodizioEquipe()">↻ Configurar rodízio da equipe</button>
  </div>
 
+ <div class="sdi-section-title">Cobertura por faixa de horário</div>
+ <div class="form-card">
+ <p class="dica">Defina quantos profissionais o setor precisa em cada faixa (ex.: TC das 07h às 19h com 3 técnicos; RX com 2). O app avisa o horário exato em que faltar gente.</p>
+ <button class="btn-save" onclick="abrirCobertura()">⏱ Regras de cobertura</button>
+ </div>
+
  <div class="sdi-section-title">Enviar Escalas</div>
  <div class="form-card">
  <div class="grid-inputs">
@@ -620,6 +626,32 @@
  </div></div>
 </div>
 
+<div class="modal-overlay" id="modal-cobertura">
+ <div class="modal-box" style="max-width:680px">
+ <h3 style="color:#6a1b9a">Regras de cobertura</h3>
+ <p style="margin-bottom:8px">Quantos profissionais devem estar trabalhando em cada faixa. Faixa que passa da meia-noite (ex.: 19:00 às 07:00) é aceita. A <b>tolerância</b> é o tempo por dia que pode ficar abaixo do mínimo (ex.: 60 min no RX).</p>
+ <div id="cob-lista" class="ger-lista"></div>
+ <div class="sdi-section-title" id="cob-titulo-form">Nova regra</div>
+ <div class="grid-inputs">
+ <div class="form-group"><label>Nome</label><input type="text" id="cob-nome" placeholder="Ex.: TC com agenda"></div>
+ <div class="form-group"><label>Quem conta</label><select id="cob-mod"><option value="tc">Técnicos de TC</option><option value="rx">Só RX (não faz TC)</option><option value="todos">Todos (RX e TC)</option></select></div>
+ <div class="form-group"><label>Das</label><input type="time" id="cob-ini"></div>
+ <div class="form-group"><label>Às</label><input type="time" id="cob-fim"></div>
+ <div class="form-group"><label>Mínimo de pessoas</label><input type="number" id="cob-min" min="1" value="2"></div>
+ <div class="form-group"><label>Tolerância (min/dia)</label><input type="number" id="cob-tol" min="0" value="0"></div>
+ </div>
+ <div class="modal-actions" style="margin-top:8px">
+ <button onclick="cobLimpar()" style="background:#eceff1;color:#546e7a">Limpar</button>
+ <button onclick="cobSalvar()" style="background:#6a1b9a;color:white" id="cob-btn-salvar">Adicionar regra</button>
+ </div>
+ <div class="pf-atalhos" style="margin-top:10px">
+ <label class="btn-mini" style="background:#546e7a;cursor:pointer">Importar regras (.json)<input type="file" accept=".json,application/json" style="display:none" onchange="cobImportar(this)"></label>
+ <button type="button" class="btn-mini" style="background:#546e7a" onclick="cobExportar()">Exportar</button>
+ <button type="button" class="btn-mini" style="background:#546e7a" onclick="cobRestaurar()">Restaurar padrão</button>
+ </div>
+ <div class="modal-actions" style="margin-top:12px"><button onclick="fecharModal('modal-cobertura');sdiMostrarAlertas(true)" style="background:#6a1b9a;color:white">Fechar</button></div>
+ </div>
+</div>
 <div class="modal-overlay" id="modal-del">
  <div class="modal-box danger"><h3>Confirmar exclusão</h3>
  <p id="modal-del-msg">Tem certeza?</p>
@@ -1709,6 +1741,7 @@ function sdiInit() {
     if (!allData.sdi.trocas) allData.sdi.trocas = {};
     if (!allData.sdi.observacoes) allData.sdi.observacoes = {};
     if (!allData.sdi.cores) allData.sdi.cores = sdiCoresPadrao();
+    if (!allData.sdi.coberturaRegras) allData.sdi.coberturaRegras = sdiCobPadrao();
 }
 function sdiCoresPadrao() {
     return {
@@ -3181,6 +3214,7 @@ function sdiAnalisarMes(ano, mes) {
         cob[dsC] = c;
         if (R.minCob > 0 && c < R.minCob) add('erro', null, dsC, 'Dia ' + fmt(dsC) + ': ' + c + ' profissional(is) escalado(s) — mínimo ' + R.minCob + '.');
     }
+    sdiCoberturaFaixas(ano, mes, profs, ent, fmt, add);
     profs.forEach(function(p) {
         var turnos = [], porDia = {}, trab = {}, semanas = {}, temEntrada = false, vz = 0;
         for (var ds = ini0; ds <= fim0; ds = sdiMaisDias(ds, 1)) {
@@ -3250,6 +3284,96 @@ function sdiAnalisarMes(ano, mes) {
     });
     alertas.sort(function(a, b){ return (a.nivel === b.nivel ? 0 : a.nivel === 'erro' ? -1 : 1) || a.nome.localeCompare(b.nome) || (a.ds || '').localeCompare(b.ds || ''); });
     return { alertas: alertas, celulas: celulas, cob: cob, horas: horas, vazios: vazios, R: R };
+}
+/* ── cobertura por faixa de horário (TC com agenda, RX, noite) ── */
+function sdiCobPadrao() {
+    return [
+        { id: 'tc-dia', nome: 'TC com agenda', mod: 'tc', ini: '07:00', fim: '19:00', min: 3, tol: 0 },
+        { id: 'rx-dia', nome: 'RX até as 19h', mod: 'rx', ini: '06:00', fim: '19:00', min: 2, tol: 60 },
+        { id: 'noite', nome: 'Noite (RX e TC)', mod: 'todos', ini: '19:00', fim: '07:00', min: 2, tol: 0 }
+    ];
+}
+function sdiCobConta(p, mod) { return mod === 'tc' ? !!p.tc : mod === 'rx' ? (!!p.rx && !p.tc) : true; }
+function sdiHM(min) { return String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
+function sdiCoberturaFaixas(ano, mes, profs, ent, fmt, add) {
+    var regras = allData.sdi.coberturaRegras || [], n = sdiDiasNoMes(ano, mes), fim = sdiDataStr(ano, mes, n), tem = false;
+    profs.forEach(function(p) { for (var d = 1; d <= n && !tem; d++) { var e = ent(p.id, sdiDataStr(ano, mes, d)); if (e && e.tipo === 'horario') tem = true; } });
+    if (!tem) return;
+    var STEP = 15;
+    regras.forEach(function(r) {
+        var quem = profs.filter(function(p) { return sdiCobConta(p, r.mod); });
+        for (var d = 1; d <= n; d++) {
+            var ds = sdiDataStr(ano, mes, d), base = sdiUTC(ds) / 60000, a = base + sdiMinHM(r.ini), dur = sdiMinHM(r.fim) - sdiMinHM(r.ini); if (dur <= 0) dur += 1440;
+            var b = Math.min(a + dur, sdiUTC(sdiMaisDias(fim, 1)) / 60000); /* não cobra o que cai no mês seguinte */
+            var turnos = [];
+            quem.forEach(function(p) { [-1, 0, 1].forEach(function(k) { var dd = sdiMaisDias(ds, k), e = ent(p.id, dd); if (e && e.tipo === 'horario') { var t = sdiTurnoAbs(e, dd); if (t) turnos.push(t); } }); });
+            var faltas = [], total = 0, cur = null;
+            for (var t0 = a; t0 + STEP <= b; t0 += STEP) {
+                var c = 0; turnos.forEach(function(t) { if (t.ini <= t0 && t.fim >= t0 + STEP) c++; });
+                if (c < r.min) { total += STEP; if (cur && cur.fim === t0 && cur.c === c) cur.fim += STEP; else { cur = { ini: t0, fim: t0 + STEP, c: c }; faltas.push(cur); } } else cur = null;
+            }
+            if (total > (r.tol || 0)) add('erro', null, ds, r.nome + ' em ' + fmt(ds) + ': ' + faltas.map(function(f) { return f.c + ' de ' + r.min + ' das ' + sdiHM((f.ini - base) % 1440) + ' às ' + sdiHM((f.fim - base) % 1440); }).join('; ') + (r.tol ? ' (tolerância ' + r.tol + ' min)' : '') + '.');
+        }
+    });
+}
+var _cobEd = null;
+function cobEsc(t) { return String(t).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function abrirCobertura() { sdiInit(); cobLimpar(); cobRender(); abrirModal('modal-cobertura'); }
+function cobRender() {
+    var nomes = { tc: 'TC', rx: 'Só RX', todos: 'Todos' }, rs = allData.sdi.coberturaRegras;
+    document.getElementById('cob-lista').innerHTML = rs.length ? rs.map(function(r) {
+        return '<div class="ger-linha"><span style="flex:1"><b>' + cobEsc(r.nome) + '</b><br><small>' + nomes[r.mod] + ' · ' + r.ini + ' às ' + r.fim + ' · mínimo ' + r.min + (r.tol ? ' · tolerância ' + r.tol + ' min' : '') + '</small></span>' +
+            '<button type="button" class="btn-mini" style="background:#1565c0" onclick="cobEditar(\'' + r.id + '\')">Editar</button> ' +
+            '<button type="button" class="btn-mini" style="background:#c62828" onclick="cobExcluir(\'' + r.id + '\')">Excluir</button></div>';
+    }).join('') : '<p class="dica" style="padding:8px">Nenhuma regra. Adicione abaixo ou importe um arquivo.</p>';
+}
+function cobLimpar() {
+    _cobEd = null; ['cob-nome', 'cob-ini', 'cob-fim'].forEach(function(i) { document.getElementById(i).value = ''; });
+    document.getElementById('cob-mod').value = 'tc'; document.getElementById('cob-min').value = 2; document.getElementById('cob-tol').value = 0;
+    document.getElementById('cob-titulo-form').textContent = 'Nova regra'; document.getElementById('cob-btn-salvar').textContent = 'Adicionar regra';
+}
+function cobEditar(id) {
+    var r = allData.sdi.coberturaRegras.find(function(x) { return x.id === id; }); if (!r) return;
+    _cobEd = id; document.getElementById('cob-nome').value = r.nome; document.getElementById('cob-mod').value = r.mod; document.getElementById('cob-ini').value = r.ini;
+    document.getElementById('cob-fim').value = r.fim; document.getElementById('cob-min').value = r.min; document.getElementById('cob-tol').value = r.tol || 0;
+    document.getElementById('cob-titulo-form').textContent = 'Editando: ' + r.nome; document.getElementById('cob-btn-salvar').textContent = 'Salvar alterações';
+}
+function cobSalvar() {
+    var r = { id: _cobEd || ('cob_' + Date.now()), nome: document.getElementById('cob-nome').value.trim(), mod: document.getElementById('cob-mod').value, ini: document.getElementById('cob-ini').value, fim: document.getElementById('cob-fim').value, min: parseInt(document.getElementById('cob-min').value, 10), tol: Math.max(0, parseInt(document.getElementById('cob-tol').value, 10) || 0) };
+    if (!r.nome || !r.ini || !r.fim || !(r.min > 0)) { alert('Preencha nome, horário inicial e final e o mínimo de pessoas.'); return; }
+    if (r.ini === r.fim) { alert('O horário inicial e o final não podem ser iguais.'); return; }
+    var rs = allData.sdi.coberturaRegras, i = rs.findIndex(function(x) { return x.id === r.id; });
+    if (i >= 0) rs[i] = r; else rs.push(r);
+    salvarLS(); cobLimpar(); cobRender(); sdiToast('Regra salva.', 'ok');
+}
+function cobExcluir(id) {
+    confirmarDel('Excluir esta regra de cobertura?', function() {
+        allData.sdi.coberturaRegras = allData.sdi.coberturaRegras.filter(function(x) { return x.id !== id; });
+        if (_cobEd === id) cobLimpar();
+        salvarLS(); cobRender(); sdiToast('Regra excluída.', 'ok');
+    });
+}
+function cobRestaurar() { confirmarDel('Voltar às regras padrão (TC, RX e noite)? As atuais serão substituídas.', function() { allData.sdi.coberturaRegras = sdiCobPadrao(); salvarLS(); cobLimpar(); cobRender(); }); }
+function cobExportar() {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ regras: allData.sdi.coberturaRegras }, null, 2)], { type: 'application/json' }));
+    a.download = 'regras-cobertura.json'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+}
+function cobImportar(input) {
+    var f = input.files && input.files[0]; if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function() {
+        try {
+            var j = JSON.parse(fr.result), lista = Array.isArray(j) ? j : j.regras, ok = [];
+            (lista || []).forEach(function(r, i) {
+                if (r && r.nome && /^\d\d:\d\d$/.test(r.ini) && /^\d\d:\d\d$/.test(r.fim) && r.ini !== r.fim && r.min > 0 && ['tc', 'rx', 'todos'].indexOf(r.mod) >= 0)
+                    ok.push({ id: 'cob_' + Date.now() + '_' + i, nome: String(r.nome), mod: r.mod, ini: r.ini, fim: r.fim, min: parseInt(r.min, 10), tol: Math.max(0, parseInt(r.tol, 10) || 0) });
+            });
+            if (!ok.length) { alert('Nenhuma regra válida no arquivo. Use o botão Exportar para ver o formato.'); return; }
+            allData.sdi.coberturaRegras = allData.sdi.coberturaRegras.concat(ok); salvarLS(); cobRender(); sdiToast(ok.length + ' regra(s) importada(s).', 'ok');
+        } catch (e) { alert('Não consegui ler o arquivo. Ele precisa ser um .json de regras.'); }
+        input.value = '';
+    };
+    fr.readAsText(f);
 }
 function sdiMostrarAlertas(silencioso) {
     var a = sdiAnalisarMes(sdiAno, sdiMesNum);
