@@ -1742,6 +1742,10 @@ function sdiInit() {
     if (!allData.sdi.observacoes) allData.sdi.observacoes = {};
     if (!allData.sdi.cores) allData.sdi.cores = sdiCoresPadrao();
     if (!allData.sdi.coberturaRegras) allData.sdi.coberturaRegras = sdiCobPadrao();
+    /* regra antiga 'noite' (19h–07h, mín. 2) não separava a madrugada, que tem 1 pessoa por turno: divide, sem mexer em regra que você já editou */
+    allData.sdi.coberturaRegras.forEach(function(r, i, arr) {
+        if (r.id === 'noite' && r.ini === '19:00' && r.fim === '07:00' && r.min === 2 && !r.tol) { r.fim = '23:00'; arr.push({ id: 'madrugada', nome: 'Madrugada (RX e TC)', mod: 'todos', ini: '23:00', fim: '07:00', min: 1, tol: 0 }); }
+    });
 }
 function sdiCoresPadrao() {
     return {
@@ -3290,7 +3294,8 @@ function sdiCobPadrao() {
     return [
         { id: 'tc-dia', nome: 'TC com agenda', mod: 'tc', ini: '07:00', fim: '19:00', min: 3, tol: 0 },
         { id: 'rx-dia', nome: 'RX até as 19h', mod: 'rx', ini: '06:00', fim: '19:00', min: 2, tol: 60 },
-        { id: 'noite', nome: 'Noite (RX e TC)', mod: 'todos', ini: '19:00', fim: '07:00', min: 2, tol: 0 }
+        { id: 'noite', nome: 'Noite (RX e TC)', mod: 'todos', ini: '19:00', fim: '23:00', min: 2, tol: 0 },
+        { id: 'madrugada', nome: 'Madrugada (RX e TC)', mod: 'todos', ini: '23:00', fim: '07:00', min: 1, tol: 0 }
     ];
 }
 function sdiCobConta(p, mod) { return mod === 'tc' ? !!p.tc : mod === 'rx' ? (!!p.rx && !p.tc) : true; }
@@ -3353,7 +3358,7 @@ function cobExcluir(id) {
         salvarLS(); cobRender(); sdiToast('Regra excluída.', 'ok');
     });
 }
-function cobRestaurar() { confirmarDel('Voltar às regras padrão (TC, RX e noite)? As atuais serão substituídas.', function() { allData.sdi.coberturaRegras = sdiCobPadrao(); salvarLS(); cobLimpar(); cobRender(); }); }
+function cobRestaurar() { confirmarDel('Voltar às regras padrão (TC, RX, noite e madrugada)? As atuais serão substituídas.', function() { allData.sdi.coberturaRegras = sdiCobPadrao(); salvarLS(); cobLimpar(); cobRender(); }); }
 function cobExportar() {
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ regras: allData.sdi.coberturaRegras }, null, 2)], { type: 'application/json' }));
     a.download = 'regras-cobertura.json'; a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
