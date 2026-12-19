@@ -412,6 +412,12 @@
  <button class="btn-save" onclick="abrirCobertura()">⏱ Regras de cobertura</button>
  </div>
 
+ <div class="sdi-section-title">Horários que mudam de dia e de semana (TC)</div>
+ <div class="form-card">
+ <p class="dica">Para quem entra em horários diferentes em cada dia (ex.: 05:15, 07:15 ou 08:00), monte um ciclo de semanas. Cada pessoa pode começar numa semana diferente do ciclo.</p>
+ <button class="btn-save" onclick="abrirCiclo()">🗓 Ciclo de horários</button>
+ </div>
+
  <div class="sdi-section-title">Enviar Escalas</div>
  <div class="form-card">
  <div class="grid-inputs">
@@ -650,6 +656,30 @@
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="cobRestaurar()">Restaurar padrão</button>
  </div>
  <div class="modal-actions" style="margin-top:12px"><button onclick="fecharModal('modal-cobertura');sdiMostrarAlertas(true)" style="background:#6a1b9a;color:white">Fechar</button></div>
+ </div>
+</div>
+<div class="modal-overlay" id="modal-ciclo">
+ <div class="modal-box" style="max-width:680px">
+ <h3 style="color:#6a1b9a">Ciclo de horários</h3>
+ <p style="margin-bottom:8px">Preencha entrada e saída de cada dia. <b>Dia em branco = folga.</b> Ao digitar a entrada, a saída sugere 5h15 (ajuste para 4h no dia curto).</p>
+ <div class="grid-inputs">
+ <div class="form-group"><label>Profissional</label><select id="cic-prof" onchange="cicCarregar()"></select></div>
+ <div class="form-group"><label>Semanas no ciclo</label><select id="cic-n" onchange="cicResize()"></select></div>
+ <div class="form-group"><label>Semana de referência (segunda)</label><input type="date" id="cic-ref"></div>
+ <div class="form-group"><label>Vale a partir de</label><input type="date" id="cic-desde"></div>
+ <div class="form-group"><label>Esta pessoa começa na semana nº</label><select id="cic-off"></select></div>
+ </div>
+ <div id="cic-grade"></div>
+ <div class="modal-actions" style="margin-top:8px">
+ <button onclick="cicExcluir()" style="background:#ffebee;color:#c62828">Excluir ciclo</button>
+ <button onclick="cicSalvar()" style="background:#6a1b9a;color:white">Salvar ciclo</button>
+ </div>
+ <div class="pf-atalhos" style="margin-top:10px">
+ <select id="cic-copiar" onchange="cicCopiar(this.value)" style="max-width:48%"></select>
+ <label class="btn-mini" style="background:#546e7a;cursor:pointer">Importar (.json)<input type="file" accept=".json,application/json" style="display:none" onchange="cicImportar(this)"></label>
+ <button type="button" class="btn-mini" style="background:#546e7a" onclick="cicExportar()">Exportar</button>
+ </div>
+ <div class="modal-actions" style="margin-top:12px"><button onclick="fecharModal('modal-ciclo');renderProfissionais()" style="background:#eceff1;color:#546e7a">Fechar</button></div>
  </div>
 </div>
 <div class="modal-overlay" id="modal-del">
@@ -2754,7 +2784,8 @@ function sdiHorasTrab(e, ds, R) { var d = sdiHorasEntrada(e); return d ? d - sdi
 function sdiFmtHoras(h) { return (Math.round(h*10)/10).toString().replace('.', ',') + 'h'; }
 function sdiOrdenarProfs() { return allData.sdi.profissionais.slice().sort(function(a,b){ return a.nome.localeCompare(b.nome); }); }
 function sdiTemRodizio(p) { return !!(p && p.escala && p.escala.modo === 'rodizio' && p.escala.rodizio && p.escala.rodizio.ref && p.escala.rodizio.folgas && p.escala.rodizio.folgas.length); }
-function sdiTemRegras(p) { return sdiTemRodizio(p) || !!(p && p.escala && p.escala.regras && p.escala.regras.length); }
+function sdiTemCiclo(p) { var c = p && p.escala && p.escala.modo === 'ciclo' && p.escala.ciclo; return !!(c && c.ref && c.semanas && c.semanas.length); }
+function sdiTemRegras(p) { return sdiTemRodizio(p) || sdiTemCiclo(p) || !!(p && p.escala && p.escala.regras && p.escala.regras.length); }
 /* Rodízio: a cada semana (seg–dom) as folgas avançam `passo` dias. k = semanas desde a semana de referência. */
 function sdiFolgasDaSemana(rod, ds) {
     var k = Math.round((sdiUTC(sdiSegundaDe(ds)) - sdiUTC(rod.ref)) / (7 * 86400000));
@@ -2815,7 +2846,12 @@ function sdiHorasSemanaRodizio(rod) {
     return (n - 1) * longa + sdiHorasTrab({ tipo:'horario', inicio:rod.inicio, fim:rod.curtoFim }, null, R);
 }
 function sdiSomaHora(hhmm, horas) { var m = (sdiMinHM(hhmm) + Math.round(horas * 60)) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function sdiCicloCelula(p, ds) {
+    var c = p.escala.ciclo, N = c.semanas.length, k = Math.round((sdiUTC(sdiSegundaDe(ds)) - sdiUTC(c.ref)) / (7 * 86400000));
+    return c.semanas[(((k + (c.offset || 0)) % N) + N) % N][sdiDow(ds)] || null;
+}
 function sdiRegraDoDia(p, ds) {
+    if (sdiTemCiclo(p)) { var cel = sdiCicloCelula(p, ds); return cel ? { dias: [], inicio: cel.inicio, fim: cel.fim, semana: 'T' } : null; }
     if (sdiTemRodizio(p)) {
         var rod = p.escala.rodizio, dow = sdiDow(ds);
         if (sdiFolgasDaSemana(rod, ds).indexOf(dow) >= 0) return null;
@@ -2839,6 +2875,7 @@ function sdiDiasTexto(dias) {
 }
 function sdiResumoRegras(p) {
     if (!sdiTemRegras(p)) return '';
+    if (sdiTemCiclo(p)) { var cc = p.escala.ciclo; return 'Ciclo de ' + cc.semanas.length + ' semana(s)' + (cc.desde ? ' a partir de ' + cc.desde.slice(8,10) + '/' + cc.desde.slice(5,7) : '') + ' · horário varia por dia'; }
     if (sdiTemRodizio(p)) {
         var rd = p.escala.rodizio, pa = rd.passo === undefined ? 1 : rd.passo;
         return (rd.desde ? 'A partir de ' + rd.desde.slice(8,10) + '/' + rd.desde.slice(5,7) + ' · ' : '') + 'Rodízio ' + sdiHoraCompacta(rd.inicio) + '–' + sdiHoraCompacta(rd.fim) + (rd.curtoFim ? ' (dia curto até ' + sdiHoraCompacta(rd.curtoFim) + ')' : '') + ' · folgas ' + sdiTextoFolgas(rd.folgas) + ' na sem. de ' + rd.ref.slice(8,10) + '/' + rd.ref.slice(5,7) + (pa ? ' · avança ' + Math.abs(pa) + ' dia/sem' : ' · fixas');
@@ -3134,7 +3171,8 @@ function sdiGerarEscala5x2(o) {
         if (!mm[pid]) mm[pid] = {};
         for (var d = 1; d <= n; d++) {
             var ds = sdiDataStr(sdiAno, sdiMesNum, d);
-            if (sdiTemRodizio(p) && p.escala.rodizio.desde && ds < p.escala.rodizio.desde) continue; /* horário novo ainda não começou */
+            var desde0 = sdiTemRodizio(p) ? p.escala.rodizio.desde : (sdiTemCiclo(p) ? p.escala.ciclo.desde : '');
+            if (desde0 && ds < desde0) continue; /* horário novo ainda não começou */
             var atual = mm[pid][ds];
             if (atual && atual.tipo === 'sobreaviso') continue;
             if (atual) { if (o.modo === 'vazios') continue; if (o.modo === 'auto' && !atual.auto) continue; }
@@ -3320,6 +3358,106 @@ function sdiCoberturaFaixas(ano, mes, profs, ent, fmt, add) {
             if (total > (r.tol || 0)) add('erro', null, ds, r.nome + ' em ' + fmt(ds) + ': ' + faltas.map(function(f) { return f.c + ' de ' + r.min + ' das ' + sdiHM((f.ini - base) % 1440) + ' às ' + sdiHM((f.fim - base) % 1440); }).join('; ') + (r.tol ? ' (tolerância ' + r.tol + ' min)' : '') + '.');
         }
     });
+}
+/* ── ciclo de horários: entrada/saída por dia da semana, em ciclo de N semanas ── */
+var _cic = null;
+function cicProf() { return allData.sdi.profissionais.find(function(x) { return x.id === document.getElementById('cic-prof').value; }); }
+function cicVazia() { var a = []; for (var d = 0; d < 7; d++) a.push({ inicio: '', fim: '' }); return a; }
+function abrirCiclo() {
+    sdiInit();
+    var ps = sdiOrdenarProfs(), sel = document.getElementById('cic-prof'), ant = sel.value;
+    sel.innerHTML = ps.map(function(p) { return '<option value="' + p.id + '">' + cobEsc(p.nome) + (sdiTemCiclo(p) ? ' ✓' : '') + '</option>'; }).join('');
+    var pref = ps.find(function(p) { return p.nome === 'Willyam'; }); sel.value = ant || (pref ? pref.id : ps[0].id);
+    var n = document.getElementById('cic-n'); if (!n.options.length) n.innerHTML = [1,2,3,4,5,6].map(function(i) { return '<option value="' + i + '">' + i + '</option>'; }).join('');
+    cicCarregar(); abrirModal('modal-ciclo');
+}
+function cicCarregar() {
+    var p = cicProf(), c = sdiTemCiclo(p) ? p.escala.ciclo : null;
+    _cic = { semanas: c ? c.semanas.map(function(w) { return w.map(function(x) { return x ? { inicio: x.inicio, fim: x.fim } : { inicio: '', fim: '' }; }); }) : [cicVazia(), cicVazia()] };
+    document.getElementById('cic-ref').value = c ? c.ref : sdiSegundaDe('2026-12-14');
+    document.getElementById('cic-desde').value = c ? (c.desde || c.ref) : '2026-12-14';
+    document.getElementById('cic-n').value = _cic.semanas.length;
+    cicOffOpcoes(c ? (c.offset || 0) : 0);
+    var cp = document.getElementById('cic-copiar');
+    cp.innerHTML = '<option value="">Copiar ciclo de…</option>' + sdiOrdenarProfs().filter(function(o) { return sdiTemCiclo(o) && o.id !== p.id; }).map(function(o) { return '<option value="' + o.id + '">' + cobEsc(o.nome) + '</option>'; }).join('');
+    cicRender();
+}
+function cicOffOpcoes(v) { var N = _cic.semanas.length, o = document.getElementById('cic-off'); o.innerHTML = ''; for (var i = 0; i < N; i++) o.innerHTML += '<option value="' + i + '">' + (i + 1) + '</option>'; o.value = Math.min(v, N - 1); }
+function cicResize() {
+    var N = parseInt(document.getElementById('cic-n').value, 10); while (_cic.semanas.length < N) _cic.semanas.push(cicVazia()); _cic.semanas.length = N;
+    cicOffOpcoes(parseInt(document.getElementById('cic-off').value, 10) || 0); cicRender();
+}
+function cicSet(w, d, campo, v) {
+    var c = _cic.semanas[w][d]; c[campo] = v;
+    if (campo === 'inicio' && v && !c.fim) c.fim = sdiSomaHora(v, 5.25);
+    if (campo === 'inicio' && !v) c.fim = '';
+    cicRender();
+}
+function cicRender() {
+    var R = sdiRegras(), p = cicProf(), carga = p && p.escala && p.escala.carga > 0 ? p.escala.carga : 0, h = '';
+    _cic.semanas.forEach(function(sem, w) {
+        var tot = 0, dias = 0;
+        SDI_ORDEM_DIAS.forEach(function(d) { var c = sem[d]; if (c.inicio && c.fim) { dias++; tot += sdiHorasTrab({ tipo: 'horario', inicio: c.inicio, fim: c.fim }, null, R); } });
+        var cls = carga && Math.abs(tot - carga) > 0.02 ? 'warn' : 'ok';
+        h += '<div class="form-card" style="margin:8px 0"><b>Semana ' + (w + 1) + '</b> <span class="pf-resumo ' + cls + '" style="display:inline-block;padding:2px 8px">' + dias + ' dia(s) · ' + sdiFmtHM(tot) + (carga ? (cls === 'warn' ? ' — difere de ' + sdiFmtHM(carga) : ' ✓') : '') + '</span>';
+        SDI_ORDEM_DIAS.forEach(function(d) {
+            var c = sem[d];
+            h += '<div class="rod-linha"><span class="nome" style="min-width:42px">' + SDI_DIAS_NOME[d] + '</span><input type="time" value="' + c.inicio + '" onchange="cicSet(' + w + ',' + d + ',\'inicio\',this.value)"> <input type="time" value="' + c.fim + '" onchange="cicSet(' + w + ',' + d + ',\'fim\',this.value)">' + (c.inicio || c.fim ? ' <button type="button" class="btn-mini" style="background:#c62828" onclick="cicSet(' + w + ',' + d + ',\'inicio\',\'\')">Folga</button>' : '<small style="color:#607d8b">folga</small>') + '</div>';
+        });
+        h += '</div>';
+    });
+    document.getElementById('cic-grade').innerHTML = h;
+}
+function cicMontar() {
+    var semanas = [], erro = '';
+    _cic.semanas.forEach(function(sem, w) {
+        semanas.push(sem.map(function(c, d) { if (!c.inicio && !c.fim) return null; if (!c.inicio || !c.fim || c.inicio === c.fim) erro = 'Semana ' + (w + 1) + ', ' + SDI_DIAS_NOME[d] + ': preencha entrada e saída diferentes, ou deixe o dia em branco.'; return { inicio: c.inicio, fim: c.fim }; }));
+    });
+    if (!erro && !semanas.some(function(w) { return w.some(function(x) { return x; }); })) erro = 'Preencha pelo menos um dia de trabalho.';
+    return { semanas: semanas, erro: erro };
+}
+function cicSalvar() {
+    var m = cicMontar(); if (m.erro) { alert(m.erro); return; }
+    var ref = document.getElementById('cic-ref').value; if (!ref) { alert('Escolha a semana de referência.'); return; }
+    var p = cicProf(); if (!p.escala) p.escala = { carga: null, dsr: true, regras: [] };
+    ref = sdiSegundaDe(ref);
+    p.escala.modo = 'ciclo'; p.escala.ciclo = { ref: ref, desde: document.getElementById('cic-desde').value || ref, offset: parseInt(document.getElementById('cic-off').value, 10) || 0, semanas: m.semanas };
+    salvarLS(); cicCarregar(); renderProfissionais(); sdiToast('Ciclo salvo para ' + p.nome + '.', 'ok');
+}
+function cicExcluir() {
+    var p = cicProf(); if (!sdiTemCiclo(p)) { alert('Esse profissional não tem ciclo salvo.'); return; }
+    confirmarDel('Excluir o ciclo de ' + p.nome + '? Os dias já lançados na escala não mudam.', function() {
+        delete p.escala.ciclo; p.escala.modo = sdiTemRodizio({ escala: { modo: 'rodizio', rodizio: p.escala.rodizio } }) ? 'rodizio' : 'regras';
+        salvarLS(); cicCarregar(); renderProfissionais(); sdiToast('Ciclo excluído.', 'ok');
+    });
+}
+function cicCopiar(id) {
+    if (!id) return; var o = allData.sdi.profissionais.find(function(x) { return x.id === id; }); if (!sdiTemCiclo(o)) return;
+    _cic.semanas = o.escala.ciclo.semanas.map(function(w) { return w.map(function(x) { return x ? { inicio: x.inicio, fim: x.fim } : { inicio: '', fim: '' }; }); });
+    document.getElementById('cic-ref').value = o.escala.ciclo.ref; document.getElementById('cic-n').value = _cic.semanas.length; cicOffOpcoes(0); cicRender();
+    sdiToast('Copiei o ciclo de ' + o.nome + '. Escolha a semana em que esta pessoa começa e salve.', 'ok');
+}
+function cicExportar() {
+    var m = cicMontar(), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ ref: document.getElementById('cic-ref').value, semanas: m.semanas }, null, 2)], { type: 'application/json' })); a.download = 'ciclo-horarios.json'; a.click();
+    setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
+}
+function cicImportar(input) {
+    var f = input.files && input.files[0]; if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function() {
+        try {
+            var j = JSON.parse(fr.result), ok = Array.isArray(j.semanas) && j.semanas.length >= 1 && j.semanas.length <= 6 && j.semanas.every(function(w) {
+                return Array.isArray(w) && w.length === 7 && w.every(function(x) { return x === null || (x && /^\d\d:\d\d$/.test(x.inicio) && /^\d\d:\d\d$/.test(x.fim)); });
+            });
+            if (!ok) { alert('Arquivo inválido: use o botão Exportar para ver o formato (1 a 6 semanas, 7 dias cada, índice 0 = domingo).'); return; }
+            _cic.semanas = j.semanas.map(function(w) { return w.map(function(x) { return x ? { inicio: x.inicio, fim: x.fim } : { inicio: '', fim: '' }; }); });
+            if (j.ref) document.getElementById('cic-ref').value = j.ref;
+            document.getElementById('cic-n').value = _cic.semanas.length; cicOffOpcoes(0); cicRender(); sdiToast('Ciclo importado. Revise e salve.', 'ok');
+        } catch (e) { alert('Não consegui ler o arquivo.'); }
+        input.value = '';
+    };
+    fr.readAsText(f);
 }
 var _cobEd = null;
 function cobEsc(t) { return String(t).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
