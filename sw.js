@@ -1,5 +1,5 @@
 /* Service Worker — Gerenciamento SDI */
-var CACHE_NAME = 'sdi-cache-v6';
+var CACHE_NAME = 'sdi-cache-v7';
 var APP_SHELL = [
     './',
     './index.html',

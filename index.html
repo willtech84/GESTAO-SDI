@@ -774,6 +774,7 @@
  <div class="form-group"><label>Dia curto (h:mm)</label><input type="time" id="rod-dur-curto" value="04:00" onchange="rodEquipeRender()"></div>
  <div class="form-group"><label>Dia curto cai em</label><select id="rod-onde" onchange="rodEquipeRender()"><option value="ultimo">Último dia trabalhado da semana</option><option value="primeiro">Primeiro dia trabalhado</option><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
  <div class="form-group"><label>Intervalo dentro da jornada (min)</label><input type="number" id="rod-pausa" value="15" min="0" onchange="rodEquipeRender()"></div>
+ <label class="chk-row" style="grid-column:1/-1"><input type="checkbox" id="rod-descanso-on"> Aplicar regra do descanso mínimo (desligada = não bloqueia nem alerta)</label>
  <div class="form-group"><label>Descanso mínimo entre jornadas (h)</label><input type="number" id="rod-descanso" value="13" min="1" step="0.5"></div>
  <div class="form-group"><label>Novo horário começa na segunda-feira</label><input type="date" id="rod-ref" onchange="rodEquipeRender()"></div>
  <div class="form-group"><label>Avanço por semana</label><select id="rod-passo" onchange="rodEquipeRender()"><option value="1">+1 dia</option><option value="-1">−1 dia</option><option value="0">Sem avanço</option></select></div>
@@ -813,6 +814,7 @@
  </select></div>
  <details class="ger-det"><summary>Limites usados nos alertas</summary>
  <div class="grid-inputs" style="margin-top:8px">
+ <label class="chk-row" style="grid-column:1/-1"><input type="checkbox" id="ger-descanso-on"> Aplicar regra do descanso mínimo (desligada = não bloqueia nem alerta)</label>
  <div class="form-group"><label>Descanso mínimo entre jornadas (h)</label><input type="number" id="ger-descanso" min="1" step="0.5"></div>
  <div class="form-group"><label>Intervalo na jornada &gt; 4h (min)</label><input type="number" id="ger-intervalo" min="0" placeholder="0 = sem intervalo"></div>
  <div class="form-group"><label>Regras novas valem a partir de (intervalo, 13h, FS)</label><input type="date" id="ger-intervalo-desde"></div>
@@ -2803,7 +2805,9 @@ function sdiFmtHM(h) { var m = Math.round(h * 60), hh = Math.floor(m / 60), mm =
 function sdiRegras() {
     var r = (allData.sdi && allData.sdi.regrasJornada) || {};
     return {
-        descansoH: r.descansoH > 0 ? r.descansoH : 13,
+        descansoOn: r.descansoOn === true, /* regra das 13h é opcional; desligada por padrão */
+        descansoCfg: r.descansoH > 0 ? r.descansoH : 13,
+        descansoH: r.descansoOn === true ? (r.descansoH > 0 ? r.descansoH : 13) : 0,
         folgaPosSob: r.folgaPosSob !== false,
         intervaloMin: r.intervaloMin > 0 ? r.intervaloMin : 0,
         intervaloDesde: r.intervaloDesde || '',
@@ -2815,7 +2819,7 @@ function sdiRegras() {
 }
 function salvarLimitesJornada() {
     var num = function(id) { var v = parseFloat(document.getElementById(id).value); return v > 0 ? v : 0; };
-    allData.sdi.regrasJornada = { folgaPosSob: document.getElementById('ger-possob').checked, intervaloMin: num('ger-intervalo'), intervaloDesde: document.getElementById('ger-intervalo-desde').value, descansoH: num('ger-descanso'), maxDia: num('ger-maxdia'), maxSeguidos: num('ger-seguidos'), maxDiasSem: num('ger-diassem'), minCob: num('ger-mincob') };
+    allData.sdi.regrasJornada = { folgaPosSob: document.getElementById('ger-possob').checked, intervaloMin: num('ger-intervalo'), intervaloDesde: document.getElementById('ger-intervalo-desde').value, descansoOn: document.getElementById('ger-descanso-on').checked, descansoH: num('ger-descanso'), maxDia: num('ger-maxdia'), maxSeguidos: num('ger-seguidos'), maxDiasSem: num('ger-diassem'), minCob: num('ger-mincob') };
 }
 
 /* ── regras de escala do profissional ── */
@@ -3197,7 +3201,8 @@ function sdiGerarEscala5x2(o) {
 function abrirGerarEscala() {
     sdiInit();
     var R = sdiRegras();
-    document.getElementById('ger-descanso').value = R.descansoH;
+    document.getElementById('ger-descanso').value = R.descansoCfg;
+    document.getElementById('ger-descanso-on').checked = R.descansoOn;
     document.getElementById('ger-possob').checked = R.folgaPosSob;
     document.getElementById('ger-intervalo').value = R.intervaloMin || '';
     document.getElementById('ger-intervalo-desde').value = R.intervaloDesde || '';
@@ -4065,7 +4070,8 @@ function abrirRodizioEquipe() {
         document.getElementById('rod-dur-curto').value = achou.curtoFim ? sdiDurTxt(sdiHorasEntrada({ tipo:'horario', inicio:achou.inicio, fim:achou.curtoFim })) : '';
         document.getElementById('rod-onde').value = (achou.curtoOnde === undefined || achou.curtoOnde === '') ? 'ultimo' : String(achou.curtoOnde);
     }
-    document.getElementById('rod-descanso').value = 13;
+    document.getElementById('rod-descanso').value = sdiRegras().descansoCfg;
+    document.getElementById('rod-descanso-on').checked = sdiRegras().descansoOn;
     document.getElementById('rod-possob').checked = R.folgaPosSob;
     _rodEq = {};
     profs.forEach(function(p, i) {
@@ -4146,7 +4152,7 @@ function aplicarRodizioEquipe() {
     });
     var rj = allData.sdi.regrasJornada || {};
     var dm = parseFloat(document.getElementById('rod-descanso').value);
-    rj.descansoH = dm > 0 ? dm : 13; rj.folgaPosSob = document.getElementById('rod-possob').checked;
+    rj.descansoH = dm > 0 ? dm : 13; rj.descansoOn = document.getElementById('rod-descanso-on').checked; rj.folgaPosSob = document.getElementById('rod-possob').checked;
     rj.intervaloMin = Math.round(J.pausa * 60); rj.intervaloDesde = ref;
     allData.sdi.regrasJornada = rj;
     salvarLS(); renderProfissionais(); fecharModal('modal-rodizio-equipe');
