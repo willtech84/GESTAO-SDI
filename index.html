@@ -667,6 +667,7 @@
  <p style="margin-bottom:8px">Preencha entrada e saída de cada dia. <b>Dia em branco = folga.</b> Ao digitar a entrada, a saída sugere 5h15 (ajuste para 4h no dia curto).</p>
  <div class="grid-inputs">
  <div class="form-group"><label>Profissional</label><select id="cic-prof" onchange="cicCarregar()"></select></div>
+ <div class="form-group"><label>Quem cobre nas férias</label><select id="cic-sub" onchange="cicSubstituto(this.value)"></select></div>
  <div class="form-group"><label>Semanas no ciclo</label><select id="cic-n" onchange="cicResize()"></select></div>
  <div class="form-group"><label>Semana de referência (segunda)</label><input type="date" id="cic-ref"></div>
  <div class="form-group"><label>Vale a partir de</label><input type="date" id="cic-desde"></div>
@@ -3160,6 +3161,35 @@ function sdiBloqueioDescanso(pid, ds, novo, R) {
     });
     return viol;
 }
+/* ── substituição nas férias: o substituto faz o horário da pessoa só nos dias em que ela trabalharia ── */
+function sdiProfPorId(id) { return allData.sdi.profissionais.find(function(x) { return x.id === id; }); }
+function sdiAplicarSubstituicoes(mesId) {
+    var mm = allData.sdi.escalasMensais[mesId], res = { n: 0, conflitos: [] }; if (!mm) return res;
+    var pm = sdiParseMesId(mesId), dias = sdiDiasNoMes(pm.ano, pm.mes), profs = allData.sdi.profissionais;
+    profs.forEach(function(sb) { /* limpa o que já foi coberto e deixou de valer (férias removidas, substituto trocado) */
+        var m = mm[sb.id]; if (!m) return;
+        Object.keys(m).forEach(function(ds) {
+            var e = m[ds]; if (!e.subDe) return;
+            var o = sdiProfPorId(e.subDe), oe = o && mm[o.id] && mm[o.id][ds];
+            if (!o || o.substitutoId !== sb.id || !oe || oe.tipo !== 'ferias') delete m[ds];
+        });
+    });
+    profs.forEach(function(p) {
+        var sb = p.substitutoId && sdiProfPorId(p.substitutoId); if (!sb || !sdiTemRegras(p)) return;
+        var desde = sdiTemRodizio(p) ? p.escala.rodizio.desde : (sdiTemCiclo(p) ? p.escala.ciclo.desde : '');
+        for (var d = 1; d <= dias; d++) {
+            var ds = sdiDataStr(pm.ano, pm.mes, d), e = mm[p.id] && mm[p.id][ds];
+            if (!e || e.tipo !== 'ferias' || (desde && ds < desde)) continue;
+            var r = sdiRegraDoDia(p, ds); if (!r) continue; /* folga dele: o substituto segue o que já tinha */
+            var se = mm[sb.id] && mm[sb.id][ds];
+            if (se && !se.auto && !se.subDe) { res.conflitos.push(sb.nome + ' em ' + ds.slice(8, 10) + '/' + ds.slice(5, 7)); continue; } /* troca pontual lançada à mão fica */
+            (mm[sb.id] = mm[sb.id] || {})[ds] = { tipo: 'horario', inicio: r.inicio, fim: r.fim, auto: 1, subDe: p.id, obs: 'Cobrindo ' + p.nome };
+            res.n++;
+        }
+    });
+    if (res.conflitos.length) sdiToast('Cobertura de férias não aplicada (já havia lançamento manual): ' + res.conflitos.join(', ') + '.', 'warn');
+    return res;
+}
 function sdiGerarEscala5x2(o) {
     sdiInit();
     var mesId = sdiMesId(sdiAno, sdiMesNum), n = sdiDiasNoMes(sdiAno, sdiMesNum);
@@ -3196,7 +3226,8 @@ function sdiGerarEscala5x2(o) {
             else if (atual && atual.auto) delete mm[pid][ds];
         }
     });
-    return { gerados: gerados, profs: profsN, bloqueados: bloqueados };
+    var subs = sdiAplicarSubstituicoes(mesId);
+    return { gerados: gerados, profs: profsN, bloqueados: bloqueados, subs: subs.n };
 }
 function abrirGerarEscala() {
     sdiInit();
@@ -3440,9 +3471,16 @@ function cicCarregar() {
     document.getElementById('cic-desde').value = c ? (c.desde || c.ref) : '2026-12-14';
     document.getElementById('cic-n').value = _cic.semanas.length;
     cicOffOpcoes(c ? (c.offset || 0) : 0);
+    document.getElementById('cic-sub').innerHTML = '<option value="">Ninguém</option>' + sdiOrdenarProfs().filter(function(o) { return o.id !== p.id; }).map(function(o) { return '<option value="' + o.id + '">' + cobEsc(o.nome) + '</option>'; }).join('');
+    document.getElementById('cic-sub').value = p.substitutoId || '';
     var cp = document.getElementById('cic-copiar');
     cp.innerHTML = '<option value="">Copiar ciclo de…</option>' + sdiOrdenarProfs().filter(function(o) { return sdiTemCiclo(o) && o.id !== p.id; }).map(function(o) { return '<option value="' + o.id + '">' + cobEsc(o.nome) + '</option>'; }).join('');
     cicRender();
+}
+function cicSubstituto(id) {
+    var p = cicProf(); if (id) p.substitutoId = id; else delete p.substitutoId;
+    var mesId = sdiAno + '-' + String(sdiMesNum).padStart(2, '0'), r = sdiAplicarSubstituicoes(mesId);
+    salvarLS(); renderEscalaMensal(); sdiToast(id ? 'Substituto salvo' + (r.n ? ': ' + r.n + ' dia(s) cobertos neste mês.' : '.') : 'Substituto removido.', 'ok');
 }
 function cicOffOpcoes(v) { var N = _cic.semanas.length, o = document.getElementById('cic-off'); o.innerHTML = ''; for (var i = 0; i < N; i++) o.innerHTML += '<option value="' + i + '">' + (i + 1) + '</option>'; o.value = Math.min(v, N - 1); }
 function cicResize() {
