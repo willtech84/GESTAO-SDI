@@ -560,8 +560,9 @@
  <div class="sdi-mod" id="sdi-mod-grade" style="display:none">
  <div class="sdi-toolbar">
  <button class="btn-sdi g" onclick="abrirGerarEscala()">⚙ Gerar Escala 5x2</button>
- <label class="btn-sdi gy" style="cursor:pointer">⬆ Importar mês<input type="file" accept=".json,application/json" style="display:none" onchange="sdiImportarMes(this)"></label>
+ <label class="btn-sdi gy" style="cursor:pointer">⬆ Importar mês<input type="file" accept=".json,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="sdiImportarMes(this)"></label>
  <button class="btn-sdi gy" onclick="sdiExportarMes()">⬇ Exportar mês</button>
+ <button class="btn-sdi gy" onclick="sdiCarregarExemploJaneiro()">📋 Carregar janeiro/2027 (exemplo)</button>
  <button class="btn-sdi gy" onclick="gerarEscalaAutomatica()">Marcar Feriados</button>
  <button class="btn-sdi o" onclick="verificarDescansos()">Verificar Jornada</button>
  <select id="sdi-layout-a4" title="Layout da folha A4">
@@ -654,7 +655,7 @@
  <button onclick="cobSalvar()" style="background:#6a1b9a;color:white" id="cob-btn-salvar">Adicionar regra</button>
  </div>
  <div class="pf-atalhos" style="margin-top:10px">
- <label class="btn-mini" style="background:#546e7a;cursor:pointer">Importar regras (.json)<input type="file" accept=".json,application/json" style="display:none" onchange="cobImportar(this)"></label>
+ <label class="btn-mini" style="background:#546e7a;cursor:pointer">Importar regras (.json)<input type="file" accept=".json,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="cobImportar(this)"></label>
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="cobExportar()">Exportar</button>
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="cobRestaurar()">Restaurar padrão</button>
  </div>
@@ -680,7 +681,7 @@
  </div>
  <div class="pf-atalhos" style="margin-top:10px">
  <select id="cic-copiar" onchange="cicCopiar(this.value)" style="max-width:48%"></select>
- <label class="btn-mini" style="background:#546e7a;cursor:pointer">Importar (.json)<input type="file" accept=".json,application/json" style="display:none" onchange="cicImportar(this)"></label>
+ <label class="btn-mini" style="background:#546e7a;cursor:pointer">Importar (.json)<input type="file" accept=".json,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="cicImportar(this)"></label>
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="cicExportar()">Exportar</button>
  </div>
  <div class="modal-actions" style="margin-top:12px"><button onclick="fecharModal('modal-ciclo');renderProfissionais()" style="background:#eceff1;color:#546e7a">Fechar</button></div>
@@ -3423,8 +3424,15 @@ function sdiImportarMes(input) {
     var fr = new FileReader();
     fr.onload = function() {
         input.value = '';
+        var j; try { j = JSON.parse(fr.result); } catch (e) { alert('Arquivo inválido. Use o botão Exportar mês para ver o formato.'); return; }
+        sdiImportarMesObj(j);
+    };
+    fr.readAsText(f);
+}
+function sdiImportarMesObj(j) {
+    (function() {
         try {
-            var j = JSON.parse(fr.result); if (!/^\d{4}-\d\d$/.test(j.mes) || !j.profissionais) throw 0;
+            if (!/^\d{4}-\d\d$/.test(j.mes) || !j.profissionais) throw 0;
             var mesId = j.mes, pm = sdiParseMesId(mesId), n = sdiDiasNoMes(pm.ano, pm.mes), porNome = {}, novos = {}, sem = [], ruins = [], total = 0;
             allData.sdi.profissionais.forEach(function(p) { porNome[sdiNomeKey(p.nome)] = p; });
             Object.keys(j.profissionais).forEach(function(nome) {
@@ -3441,12 +3449,17 @@ function sdiImportarMes(input) {
             confirmarDel(aviso, function() {
                 var mm = allData.sdi.escalasMensais[mesId] = allData.sdi.escalasMensais[mesId] || {};
                 Object.keys(novos).forEach(function(id) { mm[id] = novos[id]; });
-                sdiAno = pm.ano; sdiMesNum = pm.mes; salvarLS(); renderEscalaMensal(); sdiToast('Mês importado.', 'ok');
+                sdiAno = pm.ano; sdiMesNum = pm.mes; salvarLS();
+                var sa = document.getElementById('sdi-sel-ano'), sm = document.getElementById('sdi-sel-mes-num');
+                if (sa && !Array.prototype.some.call(sa.options, function(o) { return o.value === String(pm.ano); })) sa.add(new Option(pm.ano, pm.ano));
+                if (sa) sa.value = String(pm.ano); if (sm) sm.value = String(pm.mes);
+                renderEscalaMensal(); sdiToast('Mês importado: ' + String(pm.mes).padStart(2, '0') + '/' + pm.ano + '.', 'ok');
             });
         } catch (e) { alert('Arquivo inválido. Use o botão Exportar mês para ver o formato.'); }
-    };
-    fr.readAsText(f);
+    })();
 }
+var SDI_EXEMPLO_JAN2027 = {"mes":"2027-01","profissionais":{"Vanessa G.":{"01":"07 AS 11","02":"DSR","03":"11 AS 16:15","04":"13:30 AS 18:45","05":"10:30 AS 15:45","06":"12:45 AS 18","07":"DSR","08":"06:45 AS 12","09":"11 AS 15","10":"DSR","11":"11 AS 15","12":"10:45 AS 16","13":"18:15 AS 23:30","14":"10 AS 15:15","15":"DSR","16":"DSR","17":"07 AS 12:15","18":"13:30 AS 18:45","19":"15:45 AS 21","20":"DSR","21":"04:30 AS 09:45","22":"10 AS 16","23":"14 AS 19:15","24":"DSR","25":"DSR","26":"10:30 AS 15:45","27":"11:30 AS 15:30","28":"11:15 AS 16:30","29":"13:15 AS 18:30","30":"DSR","31":"07 AS 11"},"Daniela":{"01":"FE","02":"FE","03":"FE","04":"FE","05":"00:00 AS 05:15","06":"02:15 AS 07:30","07":"DSR","08":"01:30 AS 06:45","09":"DSR","10":"07 AS 11","11":"03 AS 07","12":"00:15 AS 05:30","13":"02:30 AS 07:45","14":"DSR","15":"01:45 AS 07","16":"14 AS 19:15","17":"DSR","18":"03 AS 08:15","19":"DSR","20":"02:15 AS 07:30","21":"20:15 AS 01:30","22":"23 AS 03","23":"DSR","24":"06 AS 11:15","25":"03 AS 08:15","26":"00 AS 05:15","27":"DSR","28":"00:45 AS 06","29":"03 AS 08:15","30":"07 AS 11","31":"DSR"},"Willyam":{"01":"FF","02":"DSR","03":"DSR","04":"FE","05":"FE","06":"FE","07":"FE","08":"FE","09":"FE","10":"FE","11":"FE","12":"FE","13":"FE","14":"FE","15":"FE","16":"FE","17":"FE","18":"FE","19":"FE","20":"FE","21":"FE","22":"FE","23":"FE","24":"FE","25":"FE","26":"FE","27":"FE","28":"FE","29":"FE","30":"FE","31":"FE"},"Jéssica":{"01":"FF","02":"DSR","03":"DSR","04":"FF","05":"05:15 AS 10:30","06":"07:30 AS 12:45","07":"09:45 AS 15","08":"DSR","09":"07 AS 11","10":"DSR","11":"15 AS 19","12":"DSR","13":"07:45 AS 13","14":"04:45 AS 10","15":"07 AS 12:15","16":"DSR","17":"11 AS 16:15","18":"08:15 AS 13:30","19":"05:15 AS 10:30","20":"07:30 AS 12:45","21":"DSR","22":"06 AS 10","23":"DSR","24":"14 AS 19:15","25":"08:15 AS 13:30","26":"05:15 AS 10:30","27":"07:30 AS 11:30","28":"06 AS 11:15","29":"DSR","30":"11 AS 15","31":"DSR"},"Raissa":{"01":"15 AS 19","02":"DSR","03":"14 AS 19:15","04":"08:15 AS 13:30","05":"15:45 AS 21","06":"DSR","07":"04:30 AS 09:45","08":"21:45 AS 03","09":"15 AS 19","10":"DSR","11":"07 AS 11","12":"05:30 AS 10:45","13":"13 AS 18:15","14":"DSR","15":"12:15 AS 17:30","16":"07 AS 12:15","17":"DSR","18":"DSR","19":"10:30 AS 15:45","20":"12:45 AS 18","21":"09:45 AS 15","22":"16 AS 20","23":"DSR","24":"10 AS 15:15","25":"13:30 AS 18:45","26":"15:45 AS 21","27":"15:30 AS 19:30","28":"DSR","29":"08 AS 13:15","30":"DSR","31":"15 AS 19"},"Roberto":{"01":"FF","02":"DSR","03":"DSR","04":"FF","05":"DSR","06":"18 AS 23:15","07":"20:15 AS 01:30","08":"17:15 AS 22:30","09":"DSR","10":"15 AS 19","11":"19 AS 00:15","12":"16 AS 21:15","13":"DSR","14":"20:30 AS 01:45","15":"17:30 AS 22:45","16":"11 AS 15","17":"DSR","18":"18:45 AS 24","19":"21 AS 02:15","20":"18 AS 23:15","21":"DSR","22":"20 AS 24","23":"10 AS 15:15","24":"DSR","25":"DSR","26":"21 AS 02:15","27":"19:30 AS 00:45","28":"16:30 AS 21:45","29":"23 AS 03","30":"BH-","31":"DSR"},"Carolina":{"01":"11 AS 15","02":"07 AS 12:15","03":"DSR","04":"03 AS 08:15","05":"21 AS 02:15","06":"23:15 AS 04:30","07":"15 AS 20:15","08":"12 AS 17:15","09":"DSR","10":"DSR","11":"DSR","12":"21:15 AS 02:30","13":"23:30 AS 04:45","14":"15:15 AS 20:30","15":"21:45 AS 03","16":"DSR","17":"15 AS 19","18":"DSR","19":"00 AS 05:15","20":"23:15 AS 04:30","21":"15 AS 20:15","22":"01 AS 06:15","23":"07 AS 11","24":"DSR","25":"18:45 AS 24","26":"DSR","27":"02:15 AS 07:30","28":"21:45 AS 03","29":"18:30 AS 23:45","30":"DSR","31":"11 AS 15"},"Micheli":{"01":"FF","02":"13:30 AS 18:45","03":"07 AS 12:15","04":"18:45 AS 24","05":"DSR","06":"17:15 AS 22:30","07":"14 AS 19:15","08":"08 AS 13:15","09":"DSR","10":"11 AS 15","11":"13 AS 18:15","12":"DSR","13":"12 AS 17:15","14":"12 AS 17:15","15":"08 AS 13:15","16":"15 AS 19","17":"DSR","18":"11 AS 16:15","19":"11 AS 16:15","20":"DSR","21":"11 AS 16:15","22":"11 AS 16:15","23":"DSR","24":"07 AS 11","25":"11 AS 16:15","26":"11 AS 16:15","27":"11 AS 16:15","28":"11 AS 16:15","29":"DSR","30":"15 AS 19","31":"DSR"}}};
+function sdiCarregarExemploJaneiro() { sdiImportarMesObj(JSON.parse(JSON.stringify(SDI_EXEMPLO_JAN2027))); }
 function sdiExportarMes() {
     var mesId = sdiAno + '-' + String(sdiMesNum).padStart(2, '0'), n = sdiDiasNoMes(sdiAno, sdiMesNum), mm = allData.sdi.escalasMensais[mesId] || {}, out = { mes: mesId, profissionais: {} };
     sdiOrdenarProfs().forEach(function(p) { var o = {}; for (var d = 1; d <= n; d++) { var c = sdiEntradaParaCelula(mm[p.id] && mm[p.id][sdiDataStr(sdiAno, sdiMesNum, d)]); if (c) o[String(d).padStart(2, '0')] = c; } if (Object.keys(o).length) out.profissionais[p.nome] = o; });
@@ -4212,6 +4225,9 @@ function iniciarSdiUi() {
 iniciarApp();
 iniciarSdiUi();
 
+window.addEventListener('error', function(ev) {
+    try { if (typeof sdiToast === 'function') sdiToast('Erro no app: ' + (ev.message || 'desconhecido') + (ev.lineno ? ' (linha ' + ev.lineno + ')' : ''), 'warn'); } catch (e) {}
+});
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function() {
         navigator.serviceWorker.register('./sw.js').catch(function(err) {
