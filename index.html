@@ -3436,7 +3436,12 @@ function sdiImportarMesObj(j) {
             var mesId = j.mes, pm = sdiParseMesId(mesId), n = sdiDiasNoMes(pm.ano, pm.mes), porNome = {}, novos = {}, sem = [], ruins = [], total = 0;
             allData.sdi.profissionais.forEach(function(p) { porNome[sdiNomeKey(p.nome)] = p; });
             Object.keys(j.profissionais).forEach(function(nome) {
-                var p = porNome[sdiNomeKey(nome)]; if (!p) { sem.push(nome); return; }
+                var k = sdiNomeKey(nome), p = porNome[k];
+                if (!p) { /* nome parecido: "Vanessa G." casa com "Vanessa Gomes" se só houver uma pessoa assim */
+                    var cand = allData.sdi.profissionais.filter(function(x) { var kx = sdiNomeKey(x.nome); return k.length >= 4 && (kx.indexOf(k) === 0 || k.indexOf(kx) === 0); });
+                    if (cand.length === 1) p = cand[0];
+                }
+                if (!p) { sem.push(nome); return; }
                 novos[p.id] = {};
                 Object.keys(j.profissionais[nome]).forEach(function(d) {
                     var dia = parseInt(d, 10); if (!(dia >= 1 && dia <= n)) return;
@@ -3446,15 +3451,17 @@ function sdiImportarMesObj(j) {
             });
             if (!Object.keys(novos).length) { alert('Nenhum nome do arquivo bate com os profissionais cadastrados.' + (sem.length ? ' Não encontrei: ' + sem.join(', ') : '')); return; }
             var aviso = 'Importar ' + total + ' lançamentos de ' + Object.keys(novos).length + ' profissional(is) em ' + mesId.slice(5) + '/' + mesId.slice(0, 4) + '? O que já está lançado para eles nesse mês será substituído.' + (sem.length ? ' Sem cadastro (ignorados): ' + sem.join(', ') + '.' : '') + (ruins.length ? ' ' + ruins.length + ' célula(s) ilegível(is) ficarão em branco.' : '');
-            confirmarDel(aviso, function() {
+            var jaTem = Object.keys(novos).some(function(id) { var m0 = allData.sdi.escalasMensais[mesId]; return m0 && m0[id] && Object.keys(m0[id]).length; });
+            var aplicar = function() {
                 var mm = allData.sdi.escalasMensais[mesId] = allData.sdi.escalasMensais[mesId] || {};
                 Object.keys(novos).forEach(function(id) { mm[id] = novos[id]; });
                 sdiAno = pm.ano; sdiMesNum = pm.mes; salvarLS();
                 var sa = document.getElementById('sdi-sel-ano'), sm = document.getElementById('sdi-sel-mes-num');
                 if (sa && !Array.prototype.some.call(sa.options, function(o) { return o.value === String(pm.ano); })) sa.add(new Option(pm.ano, pm.ano));
                 if (sa) sa.value = String(pm.ano); if (sm) sm.value = String(pm.mes);
-                renderEscalaMensal(); sdiToast('Mês importado: ' + String(pm.mes).padStart(2, '0') + '/' + pm.ano + '.', 'ok');
-            });
+                renderEscalaMensal(); sdiToast('Mês importado: ' + String(pm.mes).padStart(2, '0') + '/' + pm.ano + ' — ' + total + ' lançamentos de ' + Object.keys(novos).length + ' profissionais.' + (sem.length ? ' Sem cadastro (ignorados): ' + sem.join(', ') + '.' : ''), sem.length ? 'warn' : 'ok');
+            };
+            if (jaTem) confirmarDel(aviso, aplicar); else aplicar(); /* mês vazio para essas pessoas: não precisa confirmar */
         } catch (e) { alert('Arquivo inválido. Use o botão Exportar mês para ver o formato.'); }
     })();
 }
