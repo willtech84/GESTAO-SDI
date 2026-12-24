@@ -4235,7 +4235,7 @@ function iniciarSdiUi() {
 iniciarApp();
 iniciarSdiUi();
 
-var SDI_VERSAO = 'v11 (24/12)';
+var SDI_VERSAO = 'v12 (24/12)';
 window.__sdiErros = [];
 function sdiMostrarErro(msg) {
     window.__sdiErros.push(msg);
@@ -4255,6 +4255,11 @@ function sdiDiagnostico() {
     L.push('Mês na tela: ' + sdiAno + '-' + sdiMesNum);
     L.push('Erros capturados: ' + (window.__sdiErros.length ? window.__sdiErros.join(' | ') : 'nenhum'));
     alert(L.join('\n'));
+    if (!meses['2027-01'] || !Object.keys(meses['2027-01']).length) {
+        if (confirm('O janeiro/2027 ainda não está no app.\nQuer carregar o janeiro de exemplo agora?')) {
+            try { sdiImportarMesObj(JSON.parse(JSON.stringify(SDI_EXEMPLO_JAN2027))); } catch (e) { alert('Falha ao carregar: ' + e.message); }
+        }
+    }
 }
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', function() {
