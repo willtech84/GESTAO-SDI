@@ -590,6 +590,7 @@
  <label class="btn-sdi gy" style="cursor:pointer">⬆ Importar mês<input type="file" accept=".json,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none" onchange="sdiImportarMes(this)"></label>
  <button class="btn-sdi gy" onclick="sdiExportarMes()">⬇ Exportar mês</button>
  <button class="btn-sdi gy" onclick="sdiCarregarExemploJaneiro()">📋 Carregar janeiro/2027 (exemplo)</button>
+ <button class="btn-sdi g" onclick="abrirCorrente()">🔗 Gerar corrente da TC</button>
  <button class="btn-sdi gy" onclick="sdiDiagnostico()">🩺 Diagnóstico</button>
  <button class="btn-sdi gy" onclick="gerarEscalaAutomatica()">Marcar Feriados</button>
  <button class="btn-sdi o" onclick="verificarDescansos()">Verificar Jornada</button>
@@ -721,6 +722,31 @@
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="cicExportar()">Exportar</button>
  </div>
  <div class="modal-actions" style="margin-top:12px"><button onclick="fecharModal('modal-ciclo');renderProfissionais()" style="background:#eceff1;color:#546e7a">Fechar</button></div>
+ </div>
+</div>
+<div class="modal-overlay" id="modal-corrente">
+ <div class="modal-box" style="max-width:700px">
+ <h3 style="color:#2e7d32">Gerar corrente da TC</h3>
+ <p style="margin-bottom:8px">Preenche os <b>buracos de cobertura da TC</b> (regras de cobertura) com turnos de 5h15 encadeados, escolhendo quem entra naquele horário. Respeita o que já está lançado: ciclos, férias, sobreaviso, lançamentos manuais e a carga semanal.</p>
+ <div class="grid-inputs">
+ <div class="form-group"><label>Primeira semana (segunda)</label><input type="date" id="cor-ini"></div>
+ <div class="form-group"><label>Semanas</label><select id="cor-sem"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option></select></div>
+ <div class="form-group"><label>Máx. turnos por semana</label><input type="number" id="cor-max" min="1" max="7" value="5"></div>
+ <div class="form-group"><label>Horas acima da carga (tolerância)</label><input type="number" id="cor-tol" min="0" max="8" step="0.25" value="0"></div>
+ <label class="chk-row" style="grid-column:1/-1"><input type="checkbox" id="cor-refazer" checked> Refazer: apagar antes a corrente gerada neste período (não mexe em lançamento manual)</label>
+ </div>
+ <div class="sdi-section-title">Equipe da corrente e faixa de horário de entrada</div>
+ <p class="dica">Faixa vazia = entra em qualquer horário. A faixa é só preferência: o app tenta dar o horário para quem costuma entrar nele.</p>
+ <div id="cor-equipe"></div>
+ <div class="pf-atalhos" style="margin-top:8px">
+ <button type="button" class="btn-mini" style="background:#546e7a" onclick="corAprender()">Aprender faixas do mês aberto</button>
+ <button type="button" class="btn-mini" style="background:#546e7a" onclick="corLimparFaixas()">Limpar faixas</button>
+ </div>
+ <div class="modal-actions" style="margin-top:12px">
+ <button onclick="corRemover()" style="background:#ffebee;color:#c62828">Remover corrente do período</button>
+ <button onclick="corGerar()" style="background:#2e7d32;color:white">Gerar</button>
+ </div>
+ <div class="modal-actions" style="margin-top:6px"><button onclick="fecharModal('modal-corrente')" style="background:#eceff1;color:#546e7a">Fechar</button></div>
  </div>
 </div>
 <div class="modal-overlay" id="modal-del">
@@ -3862,6 +3888,137 @@ function renderEscalaMensal() {
 }
 
 /* ── destaque de linha/coluna ao clicar no nome ou no dia (como no Excel) ── */
+/* ═══════════ CORRENTE DA TC: preenche os buracos de cobertura com turnos encadeados ═══════════ */
+function sdiFaixaDist(p, m) { /* minutos de distância até a faixa preferida (0 = dentro; sem faixa = 0) */
+    var f = p.faixa; if (!f || !f.ini || !f.fim) return 0;
+    var a = sdiMinHM(f.ini), b = sdiMinHM(f.fim), dentro = a <= b ? (m >= a && m <= b) : (m >= a || m <= b);
+    if (dentro) return 0;
+    var d = function(x, y) { var z = Math.abs(x - y) % 1440; return Math.min(z, 1440 - z); };
+    return Math.min(d(m, a), d(m, b));
+}
+function sdiSetEntradaGlobal(pid, ds, e) {
+    var mid = ds.slice(0, 7), mm = allData.sdi.escalasMensais[mid] = allData.sdi.escalasMensais[mid] || {};
+    (mm[pid] = mm[pid] || {})[ds] = e;
+}
+function sdiCorrenteRemover(ini, fim) {
+    var n = 0;
+    for (var ds = ini; ds <= fim; ds = sdiMaisDias(ds, 1)) {
+        var mm = allData.sdi.escalasMensais[ds.slice(0, 7)]; if (!mm) continue;
+        Object.keys(mm).forEach(function(pid) { var e = mm[pid][ds]; if (e && e.corrente) { delete mm[pid][ds]; n++; } });
+    }
+    return n;
+}
+function sdiGerarCorrente(o) {
+    sdiInit();
+    var R = sdiRegras(), STEP = 15, regras = (allData.sdi.coberturaRegras || []).filter(function(r) { return r.mod === 'tc'; });
+    var ini = sdiSegundaDe(o.ini), fim = sdiMaisDias(ini, 7 * o.semanas - 1), base0 = sdiUTC(ini) / 60000;
+    var equipe = allData.sdi.profissionais.filter(function(p) { return o.profIds.indexOf(p.id) >= 0; });
+    var tcTodos = allData.sdi.profissionais.filter(function(p) { return p.tc; });
+    var removidos = o.refazer ? sdiCorrenteRemover(ini, fim) : 0;
+    var n = Math.ceil(((sdiUTC(sdiMaisDias(fim, 1)) / 60000) - base0 + 1440) / STEP), need = [], cov = [], i;
+    for (i = 0; i < n; i++) { need.push(0); cov.push(0); }
+    for (var ds = ini; ds <= fim; ds = sdiMaisDias(ds, 1)) {
+        regras.forEach(function(r) {
+            if (r.dias && r.dias.length && r.dias.indexOf(sdiDow(ds)) < 0) return;
+            var a = sdiUTC(ds) / 60000 + sdiMinHM(r.ini), dur = sdiMinHM(r.fim) - sdiMinHM(r.ini); if (dur <= 0) dur += 1440;
+            for (var t = a; t < a + dur; t += STEP) { var k = Math.round((t - base0) / STEP); if (k >= 0 && k < n) need[k] = Math.max(need[k], r.min); }
+        });
+    }
+    var marca = function(t, delta) { for (var x = t.ini; x < t.fim; x += STEP) { var k = Math.round((x - base0) / STEP); if (k >= 0 && k < n) cov[k] += delta; } };
+    tcTodos.forEach(function(p) {
+        for (var d = sdiMaisDias(ini, -1); d <= sdiMaisDias(fim, 1); d = sdiMaisDias(d, 1)) { var e = sdiEntrada(p.id, d); if (e && e.tipo === 'horario') { var t = sdiTurnoAbs(e, d); if (t) marca(t, 1); } }
+    });
+    var margem = R.descansoOn ? R.descansoH * 60 : 0, blocos = 0, lacunas = [], escolher = function(startAbs, len) {
+        var dsB = sdiMaisDias(ini, Math.floor((startAbs - base0) / 1440)), minDia = ((startAbs - sdiUTC(dsB) / 60000) % 1440 + 1440) % 1440;
+        var entrada = { tipo: 'horario', inicio: sdiHM(minDia), fim: sdiHM((minDia + len) % 1440), auto: 1, corrente: 1 }, melhor = null;
+        equipe.forEach(function(p, idx) {
+            if (sdiEntrada(p.id, dsB)) return;
+            for (var k = -1; k <= 1; k++) { var dd = sdiMaisDias(dsB, k), ee = sdiEntrada(p.id, dd); if (ee && ee.tipo === 'horario') { var t = sdiTurnoAbs(ee, dd); if (t && t.ini < startAbs + len + margem && t.fim + margem > startAbs) return; } }
+            var seg = sdiSegundaDe(dsB), h = 0, qtd = 0;
+            for (var j = 0; j < 7; j++) { var ew = sdiEntrada(p.id, sdiMaisDias(seg, j)); if (ew && ew.tipo === 'horario') { h += sdiHorasTrab(ew, null, R); qtd++; } }
+            var carga = (p.escala && p.escala.carga > 0) ? p.escala.carga : 24, nova = sdiHorasTrab(entrada, null, R);
+            if (h + nova > carga + (o.toleranciaH || 0) + 0.01 || qtd >= o.maxTurnos) return;
+            if (sdiBloqueioDescanso(p.id, dsB, entrada, R)) return;
+            var sc = sdiFaixaDist(p, minDia) / 30 + h / 3 + idx * 0.001;
+            if (!melhor || sc < melhor.sc) melhor = { p: p, sc: sc, ds: dsB };
+        });
+        return melhor ? { m: melhor, entrada: entrada } : null;
+    };
+    /* faixas sem cobertura, com o fim de semana primeiro (é o mais difícil de cobrir) e depois a corrente da semana em ordem de horário */
+    var runs = [];
+    for (var k = 0; k < n;) {
+        if (cov[k] >= need[k]) { k++; continue; }
+        var s0 = k; while (k < n && cov[k] < need[k]) k++;
+        var dw = sdiDow(sdiMaisDias(ini, Math.floor(s0 * STEP / 1440)));
+        runs.push({ s: s0, e: k, fds: (dw === 0 || dw === 6) ? 0 : 1 });
+    }
+    runs.sort(function(x, y) { return x.fds - y.fds || x.s - y.s; });
+    runs.forEach(function(run) {
+        var pos = run.s, k2 = run.e;
+        while (pos < k2) {
+            var rem = (k2 - pos) * STEP, len = rem <= 315 ? (rem < 180 ? 240 : rem) : 315, startAbs = base0 + pos * STEP;
+            if (rem < 180) startAbs = base0 + k2 * STEP - len; /* sobra curta: bloco de 4h que termina onde a falta termina (sobrepõe um pouco) */
+            var r = escolher(startAbs, len);
+            if (!r && len > 240 && rem >= 240) { len = 240; r = escolher(startAbs, len); } /* ninguém tem folga para 5h15: tenta o bloco curto de 4h */
+            if (r) { sdiSetEntradaGlobal(r.m.p.id, r.m.ds, r.entrada); marca({ ini: startAbs, fim: startAbs + len }, 1); blocos++; }
+            else { var dsx = sdiMaisDias(ini, Math.floor((startAbs - base0) / 1440)), mn = ((startAbs - sdiUTC(dsx) / 60000) % 1440 + 1440) % 1440; lacunas.push(dsx.slice(8, 10) + '/' + dsx.slice(5, 7) + ' ' + sdiHM(mn) + ' às ' + sdiHM((mn + len) % 1440)); }
+            pos += Math.max(1, Math.min(rem, len) / STEP);
+        }
+    });
+    salvarLS();
+    return { blocos: blocos, removidos: removidos, lacunas: lacunas, ini: ini, fim: fim };
+}
+function abrirCorrente() {
+    sdiInit();
+    document.getElementById('cor-ini').value = sdiSegundaDe(sdiDataStr(sdiAno, sdiMesNum, 1));
+    var ps = sdiOrdenarProfs().sort(function(a, b) { return (b.tc ? 1 : 0) - (a.tc ? 1 : 0); });
+    document.getElementById('cor-equipe').innerHTML = ps.map(function(p) {
+        var f = p.faixa || {};
+        return '<div class="rod-linha"><label style="display:flex;gap:6px;align-items:center;min-width:130px"><input type="checkbox" class="cor-chk" value="' + p.id + '"' + (p.tc ? ' checked' : '') + '> ' + cobEsc(p.nome) + '</label>' +
+            '<span style="font-size:0.75rem;color:#546e7a">entra entre</span> <input type="time" id="cor-fi-' + p.id + '" value="' + (f.ini || '') + '"> <span style="font-size:0.75rem;color:#546e7a">e</span> <input type="time" id="cor-ff-' + p.id + '" value="' + (f.fim || '') + '"></div>';
+    }).join('');
+    abrirModal('modal-corrente');
+}
+function corLerFaixas() {
+    allData.sdi.profissionais.forEach(function(p) {
+        var a = document.getElementById('cor-fi-' + p.id), b = document.getElementById('cor-ff-' + p.id); if (!a) return;
+        if (a.value && b.value) p.faixa = { ini: a.value, fim: b.value }; else delete p.faixa;
+    });
+}
+function corAprender() {
+    var mesId = sdiMesId(sdiAno, sdiMesNum), mm = allData.sdi.escalasMensais[mesId] || {}, n = 0;
+    allData.sdi.profissionais.forEach(function(p) {
+        var st = []; Object.keys(mm[p.id] || {}).forEach(function(ds) { var e = mm[p.id][ds]; if (e.tipo === 'horario') st.push(sdiMinHM(e.inicio)); });
+        if (st.length < 6) return; st.sort(function(a, b) { return a - b; });
+        var k = Math.max(1, Math.ceil(st.length * 0.85)), best = null;
+        for (var i = 0; i < st.length; i++) { var a = st[i], b = st[(i + k - 1) % st.length], w = ((b - a) % 1440 + 1440) % 1440; if (!best || w < best.w) best = { a: a, b: b, w: w }; }
+        p.faixa = { ini: sdiHM(((best.a - 30) % 1440 + 1440) % 1440), fim: sdiHM((best.b + 30) % 1440) }; n++;
+        document.getElementById('cor-fi-' + p.id).value = p.faixa.ini; document.getElementById('cor-ff-' + p.id).value = p.faixa.fim;
+    });
+    salvarLS(); sdiToast(n ? 'Faixas aprendidas de ' + n + ' pessoa(s) a partir do mês aberto.' : 'Abra um mês com horários lançados (ex.: importe o janeiro) para aprender as faixas.', n ? 'ok' : 'warn');
+}
+function corLimparFaixas() { allData.sdi.profissionais.forEach(function(p) { delete p.faixa; var a = document.getElementById('cor-fi-' + p.id), b = document.getElementById('cor-ff-' + p.id); if (a) a.value = ''; if (b) b.value = ''; }); salvarLS(); }
+function corOpcoes() {
+    corLerFaixas();
+    return { ini: document.getElementById('cor-ini').value, semanas: parseInt(document.getElementById('cor-sem').value, 10), maxTurnos: parseInt(document.getElementById('cor-max').value, 10) || 5, toleranciaH: parseFloat(document.getElementById('cor-tol').value) || 0, refazer: document.getElementById('cor-refazer').checked,
+        profIds: [].slice.call(document.querySelectorAll('.cor-chk:checked')).map(function(c) { return c.value; }) };
+}
+function corGerar() {
+    var o = corOpcoes(); if (!o.ini || !o.profIds.length) { alert('Escolha a primeira semana e pelo menos uma pessoa na equipe.'); return; }
+    var r = sdiGerarCorrente(o);
+    fecharModal('modal-corrente'); sdiAno = +r.ini.slice(0, 4); sdiMesNum = +r.ini.slice(5, 7); renderEscalaMensal();
+    alert('Corrente gerada de ' + r.ini.split('-').reverse().join('/') + ' a ' + r.fim.split('-').reverse().join('/') + ':\n' + r.blocos + ' turno(s) criado(s)' + (r.removidos ? ' (' + r.removidos + ' da geração anterior foram refeitos)' : '') + '.' +
+        (r.lacunas.length ? '\n\nSem ninguém disponível (' + r.lacunas.length + '):\n' + r.lacunas.slice(0, 12).join('\n') + (r.lacunas.length > 12 ? '\n…' : '') + '\nCubra à mão, ou aumente a tolerância de horas / o máximo de turnos e gere de novo.' : '\nNenhum buraco de cobertura restou.'));
+    sdiMostrarAlertas(true);
+}
+function corRemover() {
+    var o = corOpcoes(); if (!o.ini) return;
+    var ini = sdiSegundaDe(o.ini), fim = sdiMaisDias(ini, 7 * o.semanas - 1);
+    confirmarDel('Remover os turnos gerados pela corrente de ' + ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/') + '? Lançamentos manuais não são mexidos.', function() {
+        var n = sdiCorrenteRemover(ini, fim); salvarLS(); renderEscalaMensal(); sdiToast(n + ' turno(s) removido(s).', 'ok');
+    });
+}
+
 var _selLin = null, _selCol = null;
 function sdiCliqueGrade(ev) {
     var th = ev.target.closest('th[data-d]'), pc = ev.target.closest('td.prof-col[data-prof-id]');
@@ -4407,7 +4564,7 @@ function iniciarSdiUi() {
 iniciarApp();
 iniciarSdiUi();
 
-var SDI_VERSAO = 'v13 (24/12)';
+var SDI_VERSAO = 'v14 (25/12)';
 window.__sdiErros = [];
 function sdiMostrarErro(msg) {
     window.__sdiErros.push(msg);
