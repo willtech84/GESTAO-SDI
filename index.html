@@ -186,6 +186,13 @@
         .sdi-subnav-btn { flex: 1; background: transparent; border: none; padding: 12px 8px; border-radius: 9px; font-size: 0.85rem; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; color: #607d8b; cursor: pointer; font-family: inherit; transition: background .15s, color .15s; }
         .sdi-subnav-btn:hover { background: #e3e9ef; }
         .sdi-subnav-btn.active { background: #1565c0; color: white; box-shadow: 0 3px 10px rgba(21,101,192,0.4); }
+        .sdi-subnav-btn:nth-child(1) { background: #fff3e0; color: #e65100; border: 2px solid #ffcc80; }
+        .sdi-subnav-btn:nth-child(2) { background: #e8f5e9; color: #2e7d32; border: 2px solid #a5d6a7; }
+        .sdi-subnav-btn:nth-child(3) { background: #e3f2fd; color: #1565c0; border: 2px solid #90caf9; }
+        .sdi-subnav-btn:nth-child(1):hover { background: #ffe0b2; } .sdi-subnav-btn:nth-child(2):hover { background: #c8e6c9; } .sdi-subnav-btn:nth-child(3):hover { background: #bbdefb; }
+        .sdi-subnav-btn.active:nth-child(1) { background: #ef6c00; color: #fff; border-color: #e65100; box-shadow: 0 3px 10px rgba(239,108,0,0.45); }
+        .sdi-subnav-btn.active:nth-child(2) { background: #2e7d32; color: #fff; border-color: #1b5e20; box-shadow: 0 3px 10px rgba(46,125,50,0.45); }
+        .sdi-subnav-btn.active:nth-child(3) { background: #1565c0; color: #fff; border-color: #0d47a1; box-shadow: 0 3px 10px rgba(21,101,192,0.45); }
         .sdi-toolbar select { padding: 8px 10px; border: 1.5px solid #e0e7ef; border-radius: 8px; font-size: 0.85rem; font-family: inherit; }
         .btn-sdi { background: #1565c0; color: white; border: none; padding: 8px 13px; border-radius: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 600; font-family: inherit; }
         .btn-sdi.g { background: #2e7d32; } .btn-sdi.o { background: #e65100; } .btn-sdi.p { background: #6a1b9a; } .btn-sdi.gy { background: #546e7a; }
@@ -230,6 +237,20 @@
         .sdi-chip.warn { background:#fff8e1; color:#e65100; border-color:#ffcc80; }
         table.grid-mensal th.sem-ini, table.grid-mensal td.sem-ini { border-left:2px solid #1565c0; }
         table.grid-mensal td.alerta-cel { box-shadow: inset 0 0 0 2px #e53935; }
+        table.grid-mensal tr.sel-linha td { box-shadow: inset 0 3px 0 #6a1b9a, inset 0 -3px 0 #6a1b9a; filter: saturate(1.4) brightness(0.93); }
+        table.grid-mensal tr.sel-linha td.prof-col { background: #6a1b9a; color: #fff; }
+        table.grid-mensal .sel-col { box-shadow: inset 3px 0 0 #6a1b9a, inset -3px 0 0 #6a1b9a; filter: saturate(1.4) brightness(0.93); }
+        table.grid-mensal th.sel-col { background: #6a1b9a; filter: none; }
+        table.grid-mensal th[data-d] { cursor: pointer; }
+        table.grid-mensal tr.linha-problema td { background-image: linear-gradient(rgba(229,57,53,0.22), rgba(229,57,53,0.22)); }
+        table.grid-mensal tr.linha-problema td.prof-col { background: #c62828; color: #fff; }
+        table.grid-mensal td.cel-problema { outline: 3px solid #ff6f00; outline-offset: -3px; background-image: linear-gradient(rgba(255,235,59,0.7), rgba(255,235,59,0.7)); font-weight: 800; animation: sdiPisca 1s ease-in-out 3; }
+        table.grid-mensal td.flt-hit { outline: 2px solid #00897b; outline-offset: -2px; font-weight: 800; }
+        @keyframes sdiPisca { 50% { box-shadow: 0 0 0 4px rgba(255,111,0,0.6); } }
+        #rest-alert-box li { cursor: pointer; } #rest-alert-box li.ativo { background: #ffe082; outline: 2px solid #ff6f00; }
+        #sdi-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; padding: 10px; margin-bottom: 10px; }
+        #sdi-filtros label { font-size: 0.7rem; font-weight: 700; color: #546e7a; display: block; text-transform: uppercase; }
+        #sdi-filtros input, #sdi-filtros select { padding: 8px; border: 1.5px solid #e0e7ef; border-radius: 8px; font-family: inherit; }
         table.grid-mensal th.tot-col, table.grid-mensal td.tot-col { background:#eceff1; color:#263238; font-weight:700; min-width:58px; position:sticky; right:0; z-index:2; }
         table.grid-mensal th.tot-col { background:#1565c0; color:#fff; }
         table.grid-mensal td.tot-col .vz { color:#e65100; font-size:0.62rem; }
@@ -468,9 +489,13 @@
 
  <!-- MÓDULO: SOBREAVISO -->
  <div class="sdi-mod" id="sdi-mod-sobreaviso">
- <div class="sdi-section-title">Escala de Sobreaviso do Mês (fins de semana)</div>
+ <div class="sdi-section-title">Escala de Sobreaviso do Mês (fins de semana, feriados e dias incluídos)</div>
  <div class="form-card">
  <div id="sdi-sobreaviso-lista"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:10px 0">
+ <div><label style="font-size:0.7rem;font-weight:700;color:#546e7a;display:block">INCLUIR OUTRO DIA NO MÊS</label><input type="date" id="sob-extra-data" style="padding:8px;border:1.5px solid #e0e7ef;border-radius:8px"></div>
+ <button class="btn-mini" style="background:#ef6c00" onclick="sdiAdicionarDiaSobreaviso()">+ Incluir dia</button>
+ </div>
  <button class="btn-save" onclick="autoPreencherSobreaviso()">Preencher Automaticamente</button>
  </div>
  <div class="sdi-toolbar">
@@ -513,6 +538,7 @@
  <option value="bh_menos">Folga banco de horas (BH-)</option>
  <option value="bh_mais">Ajuste de banco de horas (BH+)</option>
  <option value="folga_feriado">Folga feriado (FF)</option>
+ <option value="folga">Folga (F)</option>
  <option value="folga_sobreaviso">Folga pós-sobreaviso (FS)</option>
  <option value="atestado">Atestado (Atest.)</option>
  </select></div>
@@ -539,6 +565,7 @@
  <option value="bh_menos">Folga banco de horas (BH-)</option>
  <option value="bh_mais">Ajuste de banco de horas (BH+)</option>
  <option value="folga_feriado">Folga feriado (FF)</option>
+ <option value="folga">Folga (F)</option>
  <option value="folga_sobreaviso">Folga pós-sobreaviso (FS)</option>
  <option value="atestado">Atestado (Atest.)</option>
  </select>
@@ -587,6 +614,14 @@
  <div class="sdi-resumo" id="sdi-resumo-grade"></div>
  <p style="font-size:0.78rem;color:#90a4ae;margin:-4px 0 8px">Arraste o nome de um profissional (coluna à esquerda) e solte sobre outro para trocar as escalas do mês entre os dois.</p>
  <div class="sdi-section-title">Grade da Escala Mensal <span id="sdi-mes-label-title"></span></div>
+ <div class="form-card" id="sdi-filtros">
+ <div><label>Nome</label><input type="text" id="flt-nome" placeholder="Buscar nome" oninput="sdiAplicarFiltros()"></div>
+ <div><label>Dia</label><select id="flt-dia" onchange="sdiAplicarFiltros()"></select></div>
+ <div><label>Trabalhando às</label><input type="time" id="flt-hora" onchange="sdiAplicarFiltros()"></div>
+ <div><label>Modalidade</label><select id="flt-mod" onchange="sdiAplicarFiltros()"><option value="">Todas</option><option value="tc">Faz TC</option><option value="rx">Só RX</option><option value="sob">Sobreaviso</option></select></div>
+ <button type="button" class="btn-mini" style="background:#546e7a;padding:9px 12px" onclick="sdiLimparFiltros()">Limpar filtros</button>
+ <span id="flt-info" style="font-size:0.8rem;color:#546e7a;font-weight:700"></span>
+ </div>
  <div id="print-area">
  <div id="sdi-obs-topo-mensal" style="text-align:center;font-weight:600;color:#1565c0;font-size:0.85rem;padding-bottom:8px"></div>
  <div class="grid-mensal-wrap breakout" id="tela-grade-wrap">
@@ -839,11 +874,13 @@
  <div class="form-group" style="margin-bottom:10px"><label>Tipo</label>
  <select id="ed-tipo" onchange="onChangeEdTipo()" style="width:100%;padding:9px;border:1.5px solid #e0e7ef;border-radius:8px;font-family:inherit">
  <option value="horario">Horário</option>
+ <option value="sobreaviso">Sobreaviso (preenche também a escala de sobreaviso)</option>
  <option value="dsr">DSR</option>
  <option value="ferias">Férias (FE)</option>
  <option value="bh_menos">Folga banco de horas (BH-)</option>
  <option value="bh_mais">Ajuste de banco de horas (BH+)</option>
  <option value="folga_feriado">Folga feriado (FF)</option>
+ <option value="folga">Folga (F)</option>
  <option value="folga_sobreaviso">Folga pós-sobreaviso (FS)</option>
  <option value="atestado">Atestado (Atest.)</option>
  </select>
@@ -1792,6 +1829,7 @@ function sdiCoresPadrao() {
         bh_menos: '#ffe0b2',
         bh_mais: '#c8e6c9',
         folga_feriado: '#f8bbd0',
+        folga: '#dcedc8',
         atestado: '#d1c4e9',
         sobreaviso: '#ffcdd2',
         folga_sobreaviso: '#e1bee7'
@@ -1983,18 +2021,52 @@ function sdiFinsDeSemana(ano, mes) {
     }
     return out;
 }
+/* dias de sobreaviso do mês: fins de semana + feriados (nacionais e os lançados à mão) + dias incluídos pelo usuário */
+function sdiDiasSobreaviso(ano, mes) {
+    var mesId = sdiMesId(ano, mes), fer = {}, nac = feriadosNacionais(ano), man = (allData.sdi.feriados || {})[mesId] || {};
+    Object.keys(nac).forEach(function(dt) { if (dt.indexOf(mesId) === 0) fer[dt] = nac[dt]; });
+    Object.keys(man).forEach(function(dt) { fer[dt] = man[dt]; });
+    var extras = ((allData.sdi.sobDiasExtras || {})[mesId]) || [], mapa = {}, nomesDw = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
+    for (var d = 1; d <= sdiDiasNoMes(ano, mes); d++) {
+        var ds = sdiDataStr(ano, mes, d), dw = sdiDiaSemana(ano, mes, d), fds = (dw === 0 || dw === 6);
+        if (fds || fer[ds] || extras.indexOf(ds) >= 0) mapa[ds] = { dia: d, dataStr: ds, dw: nomesDw[dw], feriado: fer[ds] || '', extra: !fds && !fer[ds] && extras.indexOf(ds) >= 0, tipo: nomesDw[dw] };
+    }
+    return Object.keys(mapa).sort().map(function(k) { return mapa[k]; });
+}
+function sdiAdicionarDiaSobreaviso() {
+    var v = document.getElementById('sob-extra-data').value; if (!v) { alert('Escolha a data que quer incluir.'); return; }
+    var mesId = sdiMesId(sdiAno, sdiMesNum);
+    if (v.indexOf(mesId) !== 0) { alert('A data precisa estar em ' + String(sdiMesNum).padStart(2, '0') + '/' + sdiAno + ' (mês aberto na tela).'); return; }
+    sdiGarantirDiaSobreaviso(v); salvarLS(); document.getElementById('sob-extra-data').value = ''; renderEscalaSobreaviso(); sdiToast('Dia incluído no sobreaviso.', 'ok');
+}
+function sdiGarantirDiaSobreaviso(ds) {
+    var mesId = ds.slice(0, 7);
+    if (sdiDiasSobreaviso(+ds.slice(0, 4), +ds.slice(5, 7)).some(function(x) { return x.dataStr === ds; })) return;
+    if (!allData.sdi.sobDiasExtras) allData.sdi.sobDiasExtras = {};
+    if (!allData.sdi.sobDiasExtras[mesId]) allData.sdi.sobDiasExtras[mesId] = [];
+    allData.sdi.sobDiasExtras[mesId].push(ds);
+}
+function sdiRemoverDiaSobreaviso(ds) {
+    var mesId = ds.slice(0, 7), ex = (allData.sdi.sobDiasExtras || {})[mesId] || [];
+    confirmarDel('Remover o dia ' + ds.slice(8, 10) + '/' + ds.slice(5, 7) + ' do sobreaviso?', function() {
+        allData.sdi.sobDiasExtras[mesId] = ex.filter(function(x) { return x !== ds; });
+        setSobreaviso(ds, ''); renderEscalaSobreaviso(); sdiToast('Dia removido.', 'ok');
+    });
+}
 function renderEscalaSobreaviso() {
     var el = document.getElementById('sdi-sobreaviso-lista');
     if (!el) return;
-    var lista = sdiListaSobreaviso();
-    if (lista.length === 0) { el.innerHTML = '<p style="color:#90a4ae;font-size:0.85rem">Nenhum profissional marcado para sobreaviso. Cadastre em "Profissionais".</p>'; return; }
+    var lista = sdiListaSobreaviso(), todos = sdiOrdenarProfs(), outros = todos.filter(function(p) { return !p.sobreaviso; });
+    if (todos.length === 0) { el.innerHTML = '<p style="color:#90a4ae;font-size:0.85rem">Cadastre profissionais primeiro.</p>'; return; }
     var mesId = sdiMesId(sdiAno, sdiMesNum);
     var atual = allData.sdi.escalasSobreaviso[mesId] || {};
-    var fds = sdiFinsDeSemana(sdiAno, sdiMesNum);
-    el.innerHTML = fds.map(function(f) {
-        var opts = lista.map(function(p){ return '<option value="'+p.id+'"'+(atual[f.dataStr]===p.id?' selected':'')+'>'+p.nome+(p.subId?' ('+p.subId+')':'')+'</option>'; }).join('');
-        return '<div class="sob-row"><label>'+String(f.dia).padStart(2,'0')+' '+f.tipo+'</label>' +
-            '<select onchange="setSobreaviso(\''+f.dataStr+'\', this.value)"><option value="">— não definido —</option>'+opts+'</select></div>';
+    var dias = sdiDiasSobreaviso(sdiAno, sdiMesNum), op = function(p, sel) { return '<option value="' + p.id + '"' + (sel ? ' selected' : '') + '>' + p.nome + (p.subId ? ' (' + p.subId + ')' : '') + '</option>'; };
+    el.innerHTML = dias.map(function(f) {
+        var tag = (f.feriado ? ' <span style="color:#c62828;font-weight:700" title="' + f.feriado + '">FERIADO</span>' : '') + (f.extra ? ' <span style="color:#ef6c00;font-weight:700">EXTRA</span>' : '');
+        var opts = lista.map(function(p) { return op(p, atual[f.dataStr] === p.id); }).join('') + (outros.length ? '<optgroup label="Outros profissionais">' + outros.map(function(p) { return op(p, atual[f.dataStr] === p.id); }).join('') + '</optgroup>' : '');
+        return '<div class="sob-row"><label>' + String(f.dia).padStart(2, '0') + ' ' + f.tipo + tag + (f.feriado ? '<br><small style="font-weight:400">' + f.feriado + '</small>' : '') + '</label>' +
+            '<select onchange="setSobreaviso(\'' + f.dataStr + '\', this.value)"><option value="">— não definido —</option>' + opts + '</select>' +
+            (f.extra ? ' <button type="button" class="btn-mini" style="background:#c62828" onclick="sdiRemoverDiaSobreaviso(\'' + f.dataStr + '\')">Excluir dia</button>' : '') + '</div>';
     }).join('');
 }
 function setSobreaviso(dataStr, profId) {
@@ -2009,7 +2081,7 @@ function autoPreencherSobreaviso() {
     var lista = sdiListaSobreaviso();
     if (lista.length === 0) { alert('Cadastre profissionais de sobreaviso primeiro.'); return; }
     var mesId = sdiMesId(sdiAno, sdiMesNum);
-    var fds = sdiFinsDeSemana(sdiAno, sdiMesNum);
+    var fds = sdiDiasSobreaviso(sdiAno, sdiMesNum);
     var mesAnteriorNum = sdiMesNum === 1 ? 12 : sdiMesNum-1, mesAnteriorAno = sdiMesNum === 1 ? sdiAno-1 : sdiAno;
     var mesAntId = sdiMesId(mesAnteriorAno, mesAnteriorNum);
     var anterior = allData.sdi.escalasSobreaviso[mesAntId] || {};
@@ -2328,8 +2400,9 @@ function abrirEdicaoDia(profId, dataStr) {
     document.getElementById('ed-titulo').textContent = 'Editar — ' + (p?p.nome:'') + ' — ' + dataStr.split('-').reverse().join('/');
     var bloqueado = e && e.tipo === 'sobreaviso';
     document.getElementById('ed-bloqueado-aviso').style.display = bloqueado ? 'block' : 'none';
-    document.getElementById('ed-tipo').value = (e && e.tipo!=='sobreaviso') ? e.tipo : 'horario';
-    document.getElementById('ed-tipo').disabled = bloqueado;
+    document.getElementById('ed-bloqueado-aviso').textContent = 'Este dia está no sobreaviso deste profissional. Para tirar, escolha outro tipo (ou Limpar).';
+    document.getElementById('ed-tipo').value = e ? e.tipo : 'horario';
+    document.getElementById('ed-tipo').disabled = false;
     document.getElementById('ed-inicio').value = (e && e.tipo==='horario') ? e.inicio : '';
     document.getElementById('ed-fim').value = (e && e.tipo==='horario') ? e.fim : '';
     onChangeEdTipo();
@@ -2342,8 +2415,18 @@ function onChangeEdTipo() {
 function salvarEdicaoDia() {
     var mesId = sdiMesId(sdiAno, sdiMesNum);
     var e = ((allData.sdi.escalasMensais[mesId]||{})[_edProfId]||{})[_edDataStr];
-    if (e && e.tipo === 'sobreaviso') { fecharModal('modal-editar-dia'); return; }
     var tipo = document.getElementById('ed-tipo').value;
+    if (tipo === 'sobreaviso') { /* marca o sobreaviso e a grade de sobreaviso é preenchida junto */
+        sdiGarantirDiaSobreaviso(_edDataStr);
+        if (!allData.sdi.escalasSobreaviso[mesId]) allData.sdi.escalasSobreaviso[mesId] = {};
+        allData.sdi.escalasSobreaviso[mesId][_edDataStr] = _edProfId;
+        aplicarBloqueiosSobreaviso(); salvarLS(); fecharModal('modal-editar-dia');
+        renderEscalaMensal(); renderEscalaSobreaviso(); renderTabelaSobreavisoCalendario(); sdiToast('Sobreaviso lançado e incluído na escala de sobreaviso.', 'ok'); return;
+    }
+    if (e && e.tipo === 'sobreaviso') { /* saiu do sobreaviso */
+        if ((allData.sdi.escalasSobreaviso[mesId] || {})[_edDataStr] === _edProfId) delete allData.sdi.escalasSobreaviso[mesId][_edDataStr];
+        aplicarBloqueiosSobreaviso(); e = ((allData.sdi.escalasMensais[mesId]||{})[_edProfId]||{})[_edDataStr];
+    }
     if (!allData.sdi.escalasMensais[mesId]) allData.sdi.escalasMensais[mesId] = {};
     if (!allData.sdi.escalasMensais[mesId][_edProfId]) allData.sdi.escalasMensais[mesId][_edProfId] = {};
     var entrada = { tipo: tipo };
@@ -2354,13 +2437,17 @@ function salvarEdicaoDia() {
     }
     if (e) registrarTroca(mesId, _edProfId, _edDataStr, e, entrada);
     allData.sdi.escalasMensais[mesId][_edProfId][_edDataStr] = entrada;
-    salvarLS(); fecharModal('modal-editar-dia'); renderEscalaMensal();
+    salvarLS(); fecharModal('modal-editar-dia'); renderEscalaMensal(); renderEscalaSobreaviso(); renderTabelaSobreavisoCalendario();
     sdiToast('Dia atualizado.', 'ok');
 }
 function excluirLancamentoDia() {
     var mesId = sdiMesId(sdiAno, sdiMesNum);
     var e = ((allData.sdi.escalasMensais[mesId]||{})[_edProfId]||{})[_edDataStr];
-    if (e && e.tipo === 'sobreaviso') { fecharModal('modal-editar-dia'); return; }
+    if (e && e.tipo === 'sobreaviso') {
+        if ((allData.sdi.escalasSobreaviso[mesId] || {})[_edDataStr] === _edProfId) delete allData.sdi.escalasSobreaviso[mesId][_edDataStr];
+        aplicarBloqueiosSobreaviso(); salvarLS(); fecharModal('modal-editar-dia'); renderEscalaMensal(); renderEscalaSobreaviso(); renderTabelaSobreavisoCalendario();
+        sdiToast('Sobreaviso removido deste dia.', 'ok'); return;
+    }
     if (e) registrarTroca(mesId, _edProfId, _edDataStr, e, null);
     if (allData.sdi.escalasMensais[mesId] && allData.sdi.escalasMensais[mesId][_edProfId]) delete allData.sdi.escalasMensais[mesId][_edProfId][_edDataStr];
     salvarLS(); fecharModal('modal-editar-dia'); renderEscalaMensal();
@@ -2457,6 +2544,7 @@ function parseCodigoSDI(codRaw) {
     if (cod === 'FE') return { tipo:'ferias' };
     if (cod === 'BH-') return { tipo:'bh_menos' };
     if (cod === 'BH+') return { tipo:'bh_mais' };
+    if (cod === 'F') return { tipo:'folga' };
     if (cod === 'FF') return { tipo:'folga_feriado' };
     if (cod === 'FS') return { tipo:'folga_sobreaviso' };
     if (cod === 'ATEST.' || cod === 'ATEST' || cod === 'ATESTADO') return { tipo:'atestado' };
@@ -2473,6 +2561,7 @@ var SDI_LEGENDA = [
     { cod:'FE',     label:'Férias' },
     { cod:'BH-',    label:'Folga banco de horas' },
     { cod:'BH+',    label:'Ajuste de banco de horas' },
+    { cod:'F',      label:'Folga' },
     { cod:'FF',     label:'Folga feriado' },
     { cod:'FS',     label:'Folga pós-sobreaviso' },
     { cod:'Atest.', label:'Atestado' }
@@ -2484,6 +2573,7 @@ function sdiCodigoDoTipo(tipo) {
         case 'bh_menos': return 'BH-';
         case 'bh_mais': return 'BH+';
         case 'folga_feriado': return 'FF';
+        case 'folga': return 'F';
         case 'folga_sobreaviso': return 'FS';
         case 'atestado': return 'Atest.';
         case 'sobreaviso': return 'SOBR';
@@ -2498,6 +2588,7 @@ var SDI_TIPOS_COR = [
     { tipo:'ferias',         label:'Férias (FE)' },
     { tipo:'bh_menos',       label:'Folga banco de horas (BH-)' },
     { tipo:'bh_mais',        label:'Ajuste banco de horas (BH+)' },
+    { tipo:'folga',          label:'Folga (F)' },
     { tipo:'folga_feriado',  label:'Folga feriado (FF)' },
     { tipo:'folga_sobreaviso', label:'Folga pós-sobreaviso (FS)' },
     { tipo:'atestado',       label:'Atestado (Atest.)' },
@@ -3358,7 +3449,7 @@ function sdiAnalisarMes(ano, mes) {
                 if (s.h > carga + 0.01) add('erro', p, ref, p.nome + ': semana de ' + fmt(sg) + ' com ' + sdiFmtHoras(s.h) + ' (carga contratada ' + sdiFmtHoras(carga) + ').');
                 else if (sg >= ini && fimSem <= fim && s.h < carga - 0.01) {
                     var completa = true, semAusencia = true;
-                    for (var k = 0; k < 7; k++) { var ee = ent(p.id, sdiMaisDias(sg, k)); if (!ee) completa = false; else if (['ferias','atestado','bh_menos','folga_feriado','folga_sobreaviso','sobreaviso'].indexOf(ee.tipo) >= 0) semAusencia = false; }
+                    for (var k = 0; k < 7; k++) { var ee = ent(p.id, sdiMaisDias(sg, k)); if (!ee) completa = false; else if (['ferias','atestado','bh_menos','folga','folga_feriado','folga_sobreaviso','sobreaviso'].indexOf(ee.tipo) >= 0) semAusencia = false; }
                     if (completa && semAusencia) add('aviso', p, ref, p.nome + ': semana de ' + fmt(sg) + ' com ' + sdiFmtHoras(s.h) + ' (carga contratada ' + sdiFmtHoras(carga) + ').');
                 }
             }
@@ -3409,7 +3500,7 @@ function sdiCoberturaFaixas(ano, mes, profs, ent, fmt, add) {
 function sdiNomeKey(n) { return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function sdiCelulaParaEntrada(t) {
     t = String(t || '').trim().toUpperCase().replace(/\s*TC$/, ''); if (!t) return null;
-    var fixos = { 'DSR': 'dsr', 'FE': 'ferias', 'FF': 'folga_feriado', 'BH-': 'bh_menos', 'BH+': 'bh_mais', 'ATEST': 'atestado', 'ATEST.': 'atestado' };
+    var fixos = { 'DSR': 'dsr', 'FE': 'ferias', 'F': 'folga', 'FF': 'folga_feriado', 'BH-': 'bh_menos', 'BH+': 'bh_mais', 'ATEST': 'atestado', 'ATEST.': 'atestado' };
     if (fixos[t]) return { tipo: fixos[t] };
     var m = t.match(/^(\d{1,2})(?::(\d\d))?\s*AS\s*(\d{1,2})(?::(\d\d))?$/); if (!m) return undefined;
     var f = function(h, mi) { h = parseInt(h, 10) % 24; return String(h).padStart(2, '0') + ':' + (mi || '00'); };
@@ -3417,7 +3508,7 @@ function sdiCelulaParaEntrada(t) {
 }
 function sdiEntradaParaCelula(e) {
     if (!e) return '';
-    var inv = { dsr: 'DSR', ferias: 'FE', folga_feriado: 'FF', bh_menos: 'BH-', bh_mais: 'BH+', atestado: 'ATEST', folga_sobreaviso: 'FS', sobreaviso: 'SOBREAVISO' };
+    var inv = { dsr: 'DSR', ferias: 'FE', folga: 'F', folga_feriado: 'FF', bh_menos: 'BH-', bh_mais: 'BH+', atestado: 'ATEST', folga_sobreaviso: 'FS', sobreaviso: 'SOBREAVISO' };
     return e.tipo === 'horario' ? e.inicio + ' AS ' + e.fim : (inv[e.tipo] || '');
 }
 function sdiImportarMes(input) {
@@ -3647,13 +3738,41 @@ function sdiMostrarAlertas(silencioso) {
     var box = document.getElementById('rest-alert-box');
     if (!a.alertas.length) { box.classList.remove('show'); if (!silencioso) sdiToast('Tudo certo: nenhum alerta de jornada neste mês.', 'ok'); return a; }
     var erros = a.alertas.filter(function(x){ return x.nivel === 'erro'; }).length, avisos = a.alertas.length - erros;
-    box.innerHTML = '⚠️ <b>' + erros + ' violação(ões)</b>' + (avisos ? ' e <b>' + avisos + ' aviso(s)</b>' : '') + ' de jornada — toque numa linha para corrigir o dia:<ul>' +
-        a.alertas.map(function(x) {
-            return '<li class="' + x.nivel + '"' + (x.profId && x.ds ? ' onclick="abrirEdicaoDia(\'' + x.profId + '\',\'' + x.ds + '\')"' : '') + '>' + x.texto + '</li>';
+    window._sdiAlertas = a.alertas;
+    box.innerHTML = '⚠️ <b>' + erros + ' violação(ões)</b>' + (avisos ? ' e <b>' + avisos + ' aviso(s)</b>' : '') + ' de jornada — toque numa linha para ver o problema destacado na grade: <button type="button" class="btn-mini" style="background:#546e7a" onclick="sdiLimparFoco()">Limpar destaque</button><ul>' +
+        a.alertas.map(function(x, i) {
+            return '<li class="' + x.nivel + '" data-i="' + i + '" onclick="sdiFocoAlerta(' + i + ')">' + x.texto +
+                (x.profId && x.ds ? ' <button type="button" class="btn-mini" style="background:#1565c0;margin-left:6px" onclick="event.stopPropagation();abrirEdicaoDia(\'' + x.profId + '\',\'' + x.ds + '\')">Editar dia</button>' : '') + '</li>';
         }).join('') + '</ul>';
     box.classList.add('show');
     if (!silencioso) box.scrollIntoView({ behavior: 'smooth' });
     return a;
+}
+var _sdiFoco = null;
+function sdiFocoAlerta(i) {
+    var x = (window._sdiAlertas || [])[i]; if (!x) return;
+    var datas = []; if (x.ds) datas.push(x.ds);
+    var m = x.texto.match(/entre (\d\d)\/(\d\d) e (\d\d)\/(\d\d)/); /* descanso: marca os dois dias */
+    if (m) { datas = []; [[m[2], m[1]], [m[4], m[3]]].forEach(function(dm) { var ano = sdiAno; datas.push('-' + dm[0] + '-' + dm[1]); }); }
+    _sdiFoco = { i: i, profId: x.profId || '', datas: datas, sufixo: !!m };
+    sdiAplicarFoco(true);
+}
+function sdiLimparFoco() { _sdiFoco = null; sdiAplicarFoco(false); }
+function sdiAplicarFoco(rolar) {
+    var tbl = document.getElementById('tbl-escala-mensal'); if (!tbl) return;
+    tbl.querySelectorAll('.linha-problema,.cel-problema').forEach(function(e) { e.classList.remove('linha-problema', 'cel-problema'); });
+    document.querySelectorAll('#rest-alert-box li.ativo').forEach(function(e) { e.classList.remove('ativo'); });
+    if (!_sdiFoco) return;
+    var li = document.querySelector('#rest-alert-box li[data-i="' + _sdiFoco.i + '"]'); if (li) li.classList.add('ativo');
+    var tr = _sdiFoco.profId ? tbl.querySelector('tr[data-pid="' + _sdiFoco.profId + '"]') : null, primeira = null;
+    if (tr) tr.classList.add('linha-problema');
+    _sdiFoco.datas.forEach(function(d) {
+        var q = _sdiFoco.sufixo ? '[data-ds$="' + d + '"]' : '[data-ds="' + d + '"]';
+        var cel = tr ? tr.querySelector('td' + q) : tbl.querySelector('tfoot td' + q + ',tbody td' + q);
+        if (!tr) tbl.querySelectorAll('td' + q).forEach(function(c) { c.classList.add('cel-problema'); if (!primeira) primeira = c; });
+        else if (cel) { cel.classList.add('cel-problema'); if (!primeira) primeira = cel; }
+    });
+    if (rolar) { var alvo = primeira || tr; if (alvo) alvo.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }); }
 }
 function verificarDescansos() { sdiMostrarAlertas(false); }
 function sdiAtualizarResumo(A) {
@@ -3688,7 +3807,7 @@ function renderEscalaMensal() {
     for (var d = 1; d <= diasNoMes; d++) {
         var dw = sdiDiaSemana(sdiAno, sdiMesNum, d), ds = sdiDataStr(sdiAno, sdiMesNum, d);
         var cls = (feriados[ds] ? 'feriado' : ((dw === 0 || dw === 6) ? 'finde' : '')) + (dw === 1 ? ' sem-ini' : '');
-        thead += '<th class="' + cls + '" title="' + (feriados[ds] || '') + '">' + String(d).padStart(2,'0') + '<br>' + ['D','S','T','Q','Q','S','S'][dw] + '</th>';
+        thead += '<th data-d="' + d + '" data-w="' + dw + '" class="' + cls + '" title="' + (feriados[ds] || '') + '">' + String(d).padStart(2,'0') + '<br>' + ['D','S','T','Q','Q','S','S'][dw] + '</th>';
     }
     thead += '<th class="tot-col">Horas</th></tr>';
     tbl.querySelector('thead').innerHTML = thead;
@@ -3701,7 +3820,7 @@ function renderEscalaMensal() {
         return;
     }
     tbl.querySelector('tbody').innerHTML = profs.map(function(p) {
-        var row = '<tr><td class="prof-col" draggable="true" data-prof-id="' + p.id + '"' +
+        var row = '<tr data-pid="' + p.id + '" data-mod="' + (p.tc ? 'tc ' : '') + (p.rx && !p.tc ? 'rx ' : '') + (p.sobreaviso ? 'sob' : '') + '" data-nome="' + sdiNomeKey(p.nome) + '"><td class="prof-col" draggable="true" data-prof-id="' + p.id + '"' +
             ' ondragstart="sdiDragStart(event)" ondragover="sdiDragOver(event)"' +
             ' ondrop="sdiDrop(event)" ondragend="sdiDragEnd(event)">' + p.nome + '</td>';
         for (var d2 = 1; d2 <= diasNoMes; d2++) {
@@ -3717,7 +3836,7 @@ function renderEscalaMensal() {
             if (feriados[ds2] && e && e.tipo !== 'sobreaviso') cls2 += ' feriado-cel';
             var al = A.celulas[p.id + '|' + ds2];
             if (al) cls2 += ' alerta-cel';
-            row += '<td class="' + cls2 + '"' + (corBg ? ' style="background:' + corBg + '"' : '') + (al ? ' title="' + al.replace(/"/g, '&quot;') + '"' : '') +
+            row += '<td class="' + cls2 + '" data-d="' + d2 + '" data-w="' + dw2 + '" data-ds="' + ds2 + '"' + (e && e.tipo === 'horario' ? ' data-i="' + sdiMinutos(e.inicio) + '" data-f="' + sdiMinutos(e.fim) + '"' : '') + (corBg ? ' style="background:' + corBg + '"' : '') + (al ? ' title="' + al.replace(/"/g, '&quot;') + '"' : '') +
                 ' onclick="abrirEdicaoDia(\'' + p.id + '\',\'' + ds2 + '\')">' + txt + '</td>';
         }
         var hp = A.horas[p.id], vz = A.vazios[p.id];
@@ -3728,17 +3847,70 @@ function renderEscalaMensal() {
     for (var d3 = 1; d3 <= diasNoMes; d3++) {
         var ds3 = sdiDataStr(sdiAno, sdiMesNum, d3), dw3 = sdiDiaSemana(sdiAno, sdiMesNum, d3);
         var c = A.cob[ds3] || 0, baixo = (A.R.minCob > 0 && c < A.R.minCob) || c === 0;
-        linhaCob += '<td class="' + (baixo ? 'cob-baixa' : '') + (dw3 === 1 ? ' sem-ini' : '') + '">' + c + '</td>';
+        linhaCob += '<td data-d="' + d3 + '" data-w="' + dw3 + '" data-ds="' + ds3 + '" class="' + (baixo ? 'cob-baixa' : '') + (dw3 === 1 ? ' sem-ini' : '') + '">' + c + '</td>';
         var ps = sob[ds3] ? profs.find(function(x){ return x.id === sob[ds3]; }) : null;
         if (ps) temSob = true;
-        linhaSob += '<td class="sob-cel' + (dw3 === 1 ? ' sem-ini' : '') + '">' + (ps ? ps.nome.split(' ')[0] : '') + '</td>';
+        linhaSob += '<td data-d="' + d3 + '" data-w="' + dw3 + '" data-ds="' + ds3 + '" class="sob-cel' + (dw3 === 1 ? ' sem-ini' : '') + '">' + (ps ? ps.nome.split(' ')[0] : '') + '</td>';
     }
     tf.innerHTML = linhaCob + '<td class="tot-col"></td></tr>' + (temSob ? linhaSob + '<td class="tot-col"></td></tr>' : '');
 
     var legEl = document.getElementById('sdi-legenda');
     if (legEl) legEl.innerHTML = SDI_LEGENDA.map(function(l){ return '<span><b>' + l.cod + '</b> = ' + l.label + '</span>'; }).join('');
     renderObservacoesSdi();
+    tbl.onclick = sdiCliqueGrade;
+    sdiPrepararFiltros(); sdiAplicarSelecao(); sdiAplicarFiltros(); sdiAplicarFoco(false);
 }
+
+/* ── destaque de linha/coluna ao clicar no nome ou no dia (como no Excel) ── */
+var _selLin = null, _selCol = null;
+function sdiCliqueGrade(ev) {
+    var th = ev.target.closest('th[data-d]'), pc = ev.target.closest('td.prof-col[data-prof-id]');
+    if (th) { _selCol = (_selCol === th.dataset.d) ? null : th.dataset.d; sdiAplicarSelecao(); }
+    else if (pc) { var id = pc.dataset.profId; _selLin = (_selLin === id) ? null : id; sdiAplicarSelecao(); }
+}
+function sdiAplicarSelecao() {
+    var tbl = document.getElementById('tbl-escala-mensal'); if (!tbl) return;
+    tbl.querySelectorAll('.sel-linha,.sel-col').forEach(function(e) { e.classList.remove('sel-linha', 'sel-col'); });
+    if (_selLin) { var tr = tbl.querySelector('tr[data-pid="' + _selLin + '"]'); if (tr) tr.classList.add('sel-linha'); }
+    if (_selCol) tbl.querySelectorAll('[data-d="' + _selCol + '"]').forEach(function(e) { e.classList.add('sel-col'); });
+}
+
+/* ── filtros: nome, dia, horário e modalidade ── */
+function sdiPrepararFiltros() {
+    var sel = document.getElementById('flt-dia'); if (!sel) return;
+    var atual = sel.value, n = sdiDiasNoMes(sdiAno, sdiMesNum), nomes = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'], h = '<option value="">Todos os dias</option><optgroup label="Dia do mês">';
+    for (var d = 1; d <= n; d++) h += '<option value="d:' + d + '">Dia ' + String(d).padStart(2, '0') + '</option>';
+    h += '</optgroup><optgroup label="Dia da semana">'; for (var w = 0; w < 7; w++) h += '<option value="w:' + w + '">' + nomes[w] + 's</option>';
+    sel.innerHTML = h + '</optgroup>'; sel.value = atual;
+}
+function sdiAplicarFiltros() {
+    var tbl = document.getElementById('tbl-escala-mensal'); if (!tbl || !document.getElementById('flt-nome')) return;
+    var nome = sdiNomeKey(document.getElementById('flt-nome').value), dia = document.getElementById('flt-dia').value,
+        hora = document.getElementById('flt-hora').value, mod = document.getElementById('flt-mod').value, t = hora ? sdiMinutos(hora) : null;
+    var visivelCol = function(el) { if (!dia) return true; var k = dia.slice(0, 1), v = dia.slice(2); return k === 'd' ? el.dataset.d === v : el.dataset.w === v; };
+    tbl.querySelectorAll('[data-d]').forEach(function(el) { el.style.display = visivelCol(el) ? '' : 'none'; });
+    tbl.querySelectorAll('td.flt-hit').forEach(function(c) { c.classList.remove('flt-hit'); });
+    var total = 0, mostra = 0;
+    tbl.querySelectorAll('tbody tr[data-pid]').forEach(function(tr) {
+        total++; var ok = true;
+        if (nome && tr.dataset.nome.indexOf(nome) < 0) ok = false;
+        if (mod && (' ' + tr.dataset.mod + ' ').indexOf(' ' + mod + ' ') < 0 && !(mod === 'sob' && tr.dataset.mod.indexOf('sob') >= 0)) ok = false;
+        if (ok && t !== null) {
+            var achou = false, cels = [].slice.call(tr.querySelectorAll('td.dia-cel')), ant = null;
+            cels.forEach(function(c) {
+                var i = c.dataset.i, f = c.dataset.f, hit = false;
+                if (i !== undefined) { i = +i; f = +f; hit = (i < f) ? (t >= i && t < f) : (t >= i); }
+                if (!hit && ant && ant.f < ant.i && t < ant.f) hit = true; /* turno do dia anterior que passou da meia-noite */
+                ant = i !== undefined ? { i: +i, f: +f } : null;
+                if (hit && visivelCol(c)) { c.classList.add('flt-hit'); achou = true; }
+            });
+            ok = achou;
+        }
+        tr.style.display = ok ? '' : 'none'; if (ok) mostra++;
+    });
+    var info = document.getElementById('flt-info'); if (info) info.textContent = (nome || dia || hora || mod) ? mostra + ' de ' + total + ' profissionais' : '';
+}
+function sdiLimparFiltros() { ['flt-nome', 'flt-dia', 'flt-hora', 'flt-mod'].forEach(function(id) { document.getElementById(id).value = ''; }); sdiAplicarFiltros(); }
 
 /* ═══════════════ PDF A4 — a escala ocupa a folha inteira ═══════════════ */
 function sdiPdfFit(doc, txt, maxW, maxFs, minFs) {
@@ -3794,7 +3966,7 @@ function sdiPdfCarimbo() { var d = new Date(); return 'Gerado em ' + String(d.ge
 function sdiPdfLegenda(doc, X, Y, W, seco) {
     var itens = [
         { tipo:'horario', t:'Horário' }, { tipo:'dsr', t:'DSR = Descanso Semanal Remunerado' }, { tipo:'ferias', t:'FE = Férias' },
-        { tipo:'bh_menos', t:'BH- = Folga banco de horas' }, { tipo:'bh_mais', t:'BH+ = Ajuste de banco' }, { tipo:'folga_feriado', t:'FF = Folga feriado' }, { tipo:'folga_sobreaviso', t:'FS = Folga pós-sobreaviso' },
+        { tipo:'bh_menos', t:'BH- = Folga banco de horas' }, { tipo:'bh_mais', t:'BH+ = Ajuste de banco' }, { tipo:'folga', t:'F = Folga' }, { tipo:'folga_feriado', t:'FF = Folga feriado' }, { tipo:'folga_sobreaviso', t:'FS = Folga pós-sobreaviso' },
         { tipo:'atestado', t:'Atest. = Atestado' }, { tipo:'sobreaviso', t:'SOBR = Sobreaviso' }
     ];
     var fs = 6.5, x = X, y = Y + 2.2, lh = 4.4;
@@ -4235,7 +4407,7 @@ function iniciarSdiUi() {
 iniciarApp();
 iniciarSdiUi();
 
-var SDI_VERSAO = 'v12 (24/12)';
+var SDI_VERSAO = 'v13 (24/12)';
 window.__sdiErros = [];
 function sdiMostrarErro(msg) {
     window.__sdiErros.push(msg);
