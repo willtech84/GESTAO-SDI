@@ -3372,12 +3372,13 @@ function abrirGerarEscala() {
 }
 function executarGerarEscala() {
     var ids = []; document.querySelectorAll('#ger-profs input:checked').forEach(function(c){ ids.push(c.value); });
-    if (!ids.length) { alert('Marque ao menos um profissional.'); return; }
+    if (!ids.length) { fecharModal('modal-gerar-escala'); sdiResultadoAcao('Nenhuma escala gerada', ['Ninguém tem regra de escala cadastrada. Cadastre o ciclo de horários em <b>Cadastro → Ciclo de horários</b> (ou importe o <code>ciclo-willyam.json</code>) e gere de novo. Para preencher a TC sem ciclo, use <b>🔗 Gerar corrente da TC</b>.'], 'warn'); return; }
     salvarLimitesJornada();
     var res = sdiGerarEscala5x2({ profIds: ids, modo: document.getElementById('ger-modo').value, feriado: document.getElementById('ger-feriado').value });
     fecharModal('modal-gerar-escala');
     salvarLS(); renderEscalaMensal(); sdiSubTab('grade');
     sdiToast(res.gerados + ' dia(s) lançados para ' + res.profs + ' profissional(is)' + (res.bloqueados ? ' · ' + res.bloqueados + ' dia(s) viraram folga (pós-sobreaviso / descanso mínimo)' : '') + '.', 'ok');
+    sdiResultadoAcao('Escala 5x2 gerada', [res.gerados + ' dia(s) lançados para ' + res.profs + ' profissional(is)' + (res.bloqueados ? ', ' + res.bloqueados + ' dia(s) viraram folga (pós-sobreaviso / descanso mínimo)' : '') + (res.subs ? ', ' + res.subs + ' dia(s) cobertos por substituto' : '') + '.'], 'ok');
     sdiMostrarAlertas(true);
 }
 function desfazerGeracao() {
@@ -4006,9 +4007,15 @@ function corOpcoes() {
 function corGerar() {
     var o = corOpcoes(); if (!o.ini || !o.profIds.length) { alert('Escolha a primeira semana e pelo menos uma pessoa na equipe.'); return; }
     var r = sdiGerarCorrente(o);
-    fecharModal('modal-corrente'); sdiAno = +r.ini.slice(0, 4); sdiMesNum = +r.ini.slice(5, 7); renderEscalaMensal();
-    alert('Corrente gerada de ' + r.ini.split('-').reverse().join('/') + ' a ' + r.fim.split('-').reverse().join('/') + ':\n' + r.blocos + ' turno(s) criado(s)' + (r.removidos ? ' (' + r.removidos + ' da geração anterior foram refeitos)' : '') + '.' +
-        (r.lacunas.length ? '\n\nSem ninguém disponível (' + r.lacunas.length + '):\n' + r.lacunas.slice(0, 12).join('\n') + (r.lacunas.length > 12 ? '\n…' : '') + '\nCubra à mão, ou aumente a tolerância de horas / o máximo de turnos e gere de novo.' : '\nNenhum buraco de cobertura restou.'));
+    fecharModal('modal-corrente');
+    var mesTela = sdiDataStr(sdiAno, sdiMesNum, 1); /* só muda de mês se o período gerado não tiver nada do mês aberto */
+    if (r.fim < mesTela || r.ini.slice(0, 7) > mesTela.slice(0, 7) && r.ini > sdiDataStr(sdiAno, sdiMesNum, 28)) { sdiAno = +r.ini.slice(0, 4); sdiMesNum = +r.ini.slice(5, 7); }
+    sdiSincronizarSeletores(); renderEscalaMensal();
+    var br = function(d) { return d.split('-').reverse().join('/'); };
+    var linhas = [r.blocos + ' turno(s) criado(s) de ' + br(r.ini) + ' a ' + br(r.fim) + (r.removidos ? ' (' + r.removidos + ' da geração anterior foram refeitos)' : '') + '.'];
+    if (r.lacunas.length) { linhas.push('<b>Sem ninguém disponível (' + r.lacunas.length + '):</b> ' + r.lacunas.slice(0, 12).join(' · ') + (r.lacunas.length > 12 ? ' …' : '')); linhas.push('Cubra à mão, ou aumente a tolerância de horas / o máximo de turnos e gere de novo.'); }
+    else linhas.push('Nenhum buraco de cobertura restou.');
+    sdiResultadoAcao('Corrente da TC gerada', linhas, r.lacunas.length ? 'warn' : 'ok');
     sdiMostrarAlertas(true);
 }
 function corRemover() {
@@ -4019,6 +4026,20 @@ function corRemover() {
     });
 }
 
+function sdiResultadoAcao(titulo, linhas, nivel) {
+    var host = document.getElementById('sdi-mod-grade'); if (!host) return;
+    var el = document.getElementById('sdi-resultado-acao');
+    if (!el) { el = document.createElement('div'); el.id = 'sdi-resultado-acao'; host.insertBefore(el, host.firstChild); }
+    var cor = nivel === 'warn' ? ['#fff3e0', '#e65100'] : ['#e8f5e9', '#2e7d32'];
+    el.style.cssText = 'margin:0 0 10px;padding:10px 12px;border-radius:10px;border:2px solid ' + cor[1] + ';background:' + cor[0] + ';color:#263238;font-size:0.85rem';
+    el.innerHTML = '<b style="color:' + cor[1] + '">' + titulo + '</b> <button type="button" class="btn-mini" style="background:#546e7a;float:right" onclick="this.parentNode.remove()">Fechar</button>' + (linhas && linhas.length ? '<div style="margin-top:4px">' + linhas.join('<br>') + '</div>' : '');
+    try { sdiSubTab('grade'); el.scrollIntoView({ block: 'center' }); } catch (e) {}
+}
+function sdiSincronizarSeletores() {
+    var sa = document.getElementById('sdi-sel-ano'), sm = document.getElementById('sdi-sel-mes-num');
+    if (sa && !Array.prototype.some.call(sa.options, function(o) { return o.value === String(sdiAno); })) sa.add(new Option(sdiAno, sdiAno));
+    if (sa) sa.value = String(sdiAno); if (sm) sm.value = String(sdiMesNum);
+}
 var _selLin = null, _selCol = null;
 function sdiCliqueGrade(ev) {
     var th = ev.target.closest('th[data-d]'), pc = ev.target.closest('td.prof-col[data-prof-id]');
@@ -4564,7 +4585,7 @@ function iniciarSdiUi() {
 iniciarApp();
 iniciarSdiUi();
 
-var SDI_VERSAO = 'v14 (25/12)';
+var SDI_VERSAO = 'v15 (29/12)';
 window.__sdiErros = [];
 function sdiMostrarErro(msg) {
     window.__sdiErros.push(msg);
